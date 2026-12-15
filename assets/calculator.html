@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef1f4">
+  <title>Цена и вес</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      justify-items: center;
+      align-items: center;
+      margin: 0;
+      min-height: 100svh;
+      padding: clamp(8px, 3vw, 24px);
+      background: radial-gradient(ellipse at 50% 28%, #f5f9fb, #dce5ec);
+      color: #141414;
+      font: 16px system-ui, sans-serif;
+    }
+    .phone {
+      width: min(100%, 400px);
+      padding: 8px;
+      border: 1px solid #49515c;
+      border-radius: 40px;
+      background: #18212b;
+      box-shadow: 0 16px 42px #192c4233, inset 0 0 0 2px #303a45;
+    }
+    .phone-screen {
+      display: flex;
+      flex-direction: column;
+      min-height: min(740px, calc(100svh - 64px));
+      overflow: hidden;
+      border-radius: 32px;
+      background: #fff;
+    }
+    .status-bar {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 19px 8px;
+      color: #242d37;
+      font: 700 12px/1 system-ui, sans-serif;
+    }
+    .status-bar::after {
+      position: absolute;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #151c24;
+      transform: translateX(-50%);
+      content: '';
+    }
+    .status-icons { display: flex; align-items: center; gap: 5px; }
+    .signal {
+      width: 10px;
+      height: 9px;
+      background: currentColor;
+      clip-path: polygon(0 100%, 100% 0, 100% 100%);
+    }
+    .battery {
+      width: 16px;
+      height: 8px;
+      padding: 1px;
+      border: 1px solid currentColor;
+      border-radius: 2px;
+    }
+    .battery::before { display: block; width: 80%; height: 100%; background: currentColor; content: ''; }
+    .android-nav { display: grid; place-items: center; min-height: 28px; }
+    .android-nav::before {
+      width: 31%;
+      height: 4px;
+      border-radius: 4px;
+      background: #303842;
+      content: '';
+    }
+    main {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 0 12px;
+    }
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding-inline: 8px;
+    }
+    .toolbar-actions { display: flex; justify-self: end; gap: 4px; }
+    .toolbar button {
+      display: grid;
+      width: 43px;
+      height: 42px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 12px;
+      background: #e4edf3;
+      color: #233e52;
+      font: 600 26px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    #add-tag { background: #006987; color: #fff; }
+    #delete-tag { background: #f7e9e9; color: #8d2937; }
+    #tag-position { color: #526170; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .tag-rail {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 3px 24px 5px;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+      touch-action: pan-y;
+    }
+    .tag-rail::-webkit-scrollbar { display: none; }
+    .tag-rail.swiping, .tag-rail.settling { scroll-snap-type: none; }
+    .tag-rail.swiping { cursor: grabbing; user-select: none; }
+    .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
+    .marker {
+      display: grid; flex: 0 0 29px; height: 34px; place-items: center;
+      padding: 0; border: 0; background: none; color: #777e82; cursor: pointer;
+    }
+    .marker::before { width: 14px; height: 14px; box-sizing: border-box; border: 3px solid currentColor; border-radius: 50%; content: ''; }
+    .marker[aria-current="true"]::before { width: 18px; height: 18px; }
+    .marker[data-rank="best"] { color: #16874a; }
+    .marker[data-rank="worst"] { color: #bc303e; }
+    .price-tag {
+      flex: 0 0 100%;
+      min-width: 0;
+      scroll-snap-align: center;
+      padding: 10px;
+      border: 2px solid #d5dfe6;
+      border-radius: 16px;
+      background: #f8fafc;
+    }
+    .price-tag[data-rank="best"] { border-color: #3c865d; background: #e8f6ec; }
+    .price-tag[data-rank="worst"] { border-color: #b65460; background: #fbecef; }
+    .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
+    .reset-tag { margin-left: auto; width: 38px; height: 38px; border: 0; border-radius: 8px; background: #e4edf3; color: #000; font: 700 25px/1 system-ui; cursor: pointer; }
+    .tag-title { margin: 0; font-size: 15px; color: #35485a; }
+    .tag-rank { font-size: 12px; font-weight: 750; }
+    [data-rank="best"] .tag-rank { color: #21603d; }
+    [data-rank="worst"] .tag-rank { color: #8c2938; }
+    .row + .row { margin-top: 13px; }
+    label, .label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 23px;
+      font-weight: 750;
+      line-height: 1.15;
+    }
+    .price-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      margin-bottom: 6px;
+    }
+    .price-heading label { margin-bottom: 0; }
+    .cents-controls { display: flex; gap: 4px; }
+    .field {
+      display: flex;
+      align-items: center;
+      min-height: 56px;
+      border: 2px solid #141414;
+      border-radius: 6px;
+      background: #fff;
+    }
+    .editable-field {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .field:focus-within, .editable-field.dragging {
+      border-color: #007399;
+      outline: 2px solid #007399;
+      outline-offset: 2px;
+    }
+    input, output {
+      padding: 8px 12px;
+      font: 650 34px/1.2 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      color: inherit;
+      background: transparent;
+    }
+    .cents-preset, .cents-field {
+      width: 32px;
+      height: 34px;
+      min-height: 34px;
+      border: 1px solid #84949b;
+      border-radius: 5px;
+      color: #141414;
+      background: #fff;
+      font: 650 14px/1 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .cents-preset { padding: 0; cursor: pointer; }
+    .cents-preset[aria-pressed="true"], .cents-field { background: #e4f6fb; }
+    .cents-field { cursor: move; }
+    .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
+    .price-number {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      align-items: baseline;
+      padding: 0 12px;
+      font: 650 34px/1.2 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .price-number input {
+      width: calc(var(--price-digits, 2) * 1ch);
+      min-width: 1ch;
+      padding-inline: 0;
+    }
+    .price-cents { color: #626b73; flex-shrink: 0; }
+    .grip {
+      display: grid;
+      flex: 0 0 54px;
+      align-self: stretch;
+      place-items: center;
+      border-left: 1px solid #b7d9e3;
+      border-radius: 0 4px 4px 0;
+      background: #e4f6fb;
+      color: #006987;
+      font-size: 22px;
+      cursor: move;
+    }
+    output { color: #39434c; overflow-wrap: anywhere; }
+    .muted { background: #eef1f4; }
+    [data-rank="best"] .muted { background: #d3efdc; }
+    [data-rank="worst"] .muted { background: #f7dce1; }
+    .ad-slot {
+      display: grid;
+      min-height: 66px;
+      place-items: center;
+      padding: 12px;
+      border: 3px solid #141414;
+      border-radius: 6px;
+      color: #39434c;
+      text-align: center;
+    }
+    .hint { margin: 8px 24px 0; color: #4b5760; font-size: 13px; }
+    .ad-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
+    .ad-slot.has-banner { padding: 0; background: #000; }
+    .updates-link { margin: 8px 24px; padding: 6px 0; border: 0; background: transparent; color: #006987; font: 700 14px system-ui; cursor: pointer; }
+    .android-app body { display: block; min-height: 100%; padding: 0; background: #fff; }
+    .android-app .phone { width: 100%; border: 0; border-radius: 0; padding: 0; background: #fff; box-shadow: none; }
+    .android-app .phone-screen { min-height: 100vh; border-radius: 0; }
+    .android-app .status-bar, .android-app .android-nav { display: none; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="phone-screen" id="phone-screen">
+      <div class="status-bar" aria-hidden="true">
+        <span>09:41</span>
+        <span class="status-icons"><span>4G</span><span class="signal"></span><span class="battery"></span></span>
+      </div>
+      <main aria-label="Сравнение ценников">
+        <div class="toolbar">
+          <button type="button" id="reset-tags" aria-label="Удалить все ценники" title="Удалить все ценники"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button>
+          <span id="tag-position" aria-live="polite">1 / 1</span>
+          <div class="toolbar-actions">
+            <button type="button" id="delete-tag" aria-label="Удалить текущий ценник" title="Удалить ценник">×</button>
+            <button type="button" id="add-tag" aria-label="Добавить ценник" title="Добавить ценник">+</button>
+          </div>
+        </div>
+        <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
+        <div class="tag-rail" id="tag-rail" tabindex="0" role="region" aria-label="Ценники" aria-describedby="swipe-hint"></div>
+        <p class="hint" id="swipe-hint">Свайпните по заголовку или краю карточки, чтобы сменить ценник.</p>
+        <p class="hint" id="drag-hint">Цена и вес меняются жестом в поле. Первое движение вверх или вниз прибавляет до 2000, обратное убавляет. Влево и вправо — последние две цифры по кругу.</p>
+        <button type="button" id="app-updates" class="updates-link" hidden>Обновления</button>
+      </main>
+      <div class="android-nav" aria-hidden="true"></div>
+    </div>
+  </div>
+  <template id="tag-template">
+    <article class="price-tag">
+      <div class="tag-heading">
+        <h2 class="tag-title"></h2>
+        <span class="tag-rank"></span>
+        <button type="button" class="reset-tag" aria-label="Очистить этот ценник" title="Очистить этот ценник">⟳</button>
+      </div>
+      <div class="row">
+        <div class="price-heading">
+          <label data-label="price">Цена</label>
+          <div class="cents-controls" role="group" aria-label="Копейки">
+            <button type="button" class="cents-preset" data-cents="00" aria-pressed="true">00</button>
+            <button type="button" class="cents-preset" data-cents="90" aria-pressed="false">90</button>
+            <button type="button" class="cents-preset" data-cents="99" aria-pressed="false">99</button>
+            <div class="field editable-field cents-field">
+              <input data-input="cents" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" value="00" aria-label="Копейки, своё значение">
+            </div>
+          </div>
+        </div>
+        <div class="field editable-field">
+          <div class="price-number">
+            <input data-input="price" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="—" aria-describedby="drag-hint">
+            <span class="price-cents" aria-hidden="true">,00</span>
+          </div>
+          <span class="grip" aria-hidden="true">↕↔</span>
+        </div>
+      </div>
+      <div class="row">
+        <label data-label="weight">Вес, г</label>
+        <div class="field editable-field">
+          <input data-input="weight" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="—" aria-describedby="drag-hint">
+          <span class="grip" aria-hidden="true">↕↔</span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label kg-label">Стоимость за кг</div>
+        <output class="field muted">—</output>
+      </div>
+      <div class="row ad-slot">Тут могла бы быть ваша реклама</div>
+    </article>
+  </template>
+  <script>
+    const phoneScreen = document.querySelector('#phone-screen');
+    const rail = document.querySelector('#tag-rail');
+    const template = document.querySelector('#tag-template');
+    const position = document.querySelector('#tag-position');
+    const markers = document.querySelector('#tag-markers');
+    const swipeHint = document.querySelector('#swipe-hint');
+    const app = window.__AVE_APP__;
+    const tags = [];
+    const centsPixelsPerStep = 12;
+    const hundredsPerHalfScreen = 20;
+    const unitsPerHalfScreen = 99;
+    let nextTagId = 1;
+    let activeTag;
+    let gesture;
+    let railSwipe;
+    let suppressRailClick = false;
+    let settleFrame;
+    let saveTimer;
+    const bannerUrl = app?.banner;
+    const numberAnimations = new WeakMap();
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    if (app) {
+      document.documentElement.classList.add('android-app');
+      const updates = document.querySelector('#app-updates');
+      updates.hidden = false;
+      updates.textContent = 'Обновления · ' + app.version;
+      updates.addEventListener('click', () => window.ReactNativeWebView.postMessage('updates'));
+    }
+
+    function addTag(initialPrice = '', initialCents = '00', initialWeight = '', activate = true) {
+      const element = template.content.firstElementChild.cloneNode(true);
+      const id = 'tag-' + nextTagId++;
+      const price = element.querySelector('[data-input="price"]');
+      const cents = element.querySelector('[data-input="cents"]');
+      const weight = element.querySelector('[data-input="weight"]');
+      const title = element.querySelector('.tag-title');
+      const kgLabel = element.querySelector('.kg-label');
+      const output = element.querySelector('output');
+      const marker = document.createElement('button');
+      marker.type = 'button';
+      marker.className = 'marker';
+      const tag = {
+        element, price, cents, weight, title, output,
+        fraction: element.querySelector('.price-cents'),
+        presets: element.querySelectorAll('.cents-preset'),
+        rank: element.querySelector('.tag-rank'),
+        marker,
+        rate: null,
+      };
+      price.id = id + '-price';
+      cents.id = id + '-cents';
+      weight.id = id + '-weight';
+      title.id = id + '-title';
+      kgLabel.id = id + '-kg';
+      element.setAttribute('aria-labelledby', title.id);
+      element.querySelector('[data-label="price"]').htmlFor = price.id;
+      element.querySelector('[data-label="weight"]').htmlFor = weight.id;
+      output.setAttribute('for', [price.id, cents.id, weight.id].join(' '));
+      output.setAttribute('aria-labelledby', kgLabel.id);
+      price.value = initialPrice;
+      cents.value = initialCents;
+      weight.value = initialWeight;
+      if (bannerUrl) {
+        const banner = document.createElement('img');
+        banner.src = bannerUrl;
+        banner.alt = 'Ave Price Comparison';
+        const slot = element.querySelector('.ad-slot');
+        slot.classList.add('has-banner');
+        slot.replaceChildren(banner);
+      }
+      marker.addEventListener('click', () => showTag(tag, 'smooth'));
+      element.querySelector('.reset-tag').addEventListener('click', () => {
+        price.value = '';
+        cents.value = '00';
+        weight.value = '';
+        updateTag(tag);
+      });
+
+      for (const input of [price, cents, weight]) bindField(tag, input);
+      price.addEventListener('blur', () => {
+        if (price.value !== '') price.value = String(BigInt(price.value));
+        updateTag(tag);
+      });
+      cents.closest('.cents-field').addEventListener('dragstart', (event) => {
+        event.preventDefault();
+      });
+      cents.addEventListener('focus', () => cents.select());
+      cents.addEventListener('blur', () => {
+        cents.value = cents.value.padStart(2, '0');
+      });
+      for (const button of tag.presets) {
+        button.addEventListener('click', () => {
+          cents.value = button.dataset.cents;
+          updateTag(tag);
+        });
+      }
+
+      tags.push(tag);
+      rail.append(element);
+      markers.append(marker);
+      renumberTags();
+      updateTag(tag);
+      if (activate) showTag(tag);
+    }
+
+    function saveTags() {
+      if (!app) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        const entries = tags.map(({price, cents, weight}) => ({ price: price.value, cents: cents.value, weight: weight.value }));
+        window.ReactNativeWebView.postMessage(JSON.stringify({ tags: entries, active: tags.indexOf(activeTag) }));
+      }, 120);
+    }
+
+    function bindField(tag, input) {
+      const field = input.closest('.editable-field');
+      const isCents = input === tag.cents;
+      let suppressClick = false;
+      input.addEventListener('input', () => {
+        const { value, selectionStart } = input;
+        let digits = value.replace(/[^0-9]/g, '');
+        if (isCents) digits = digits.slice(0, 2);
+
+        if (value !== digits) {
+          const caret = Math.min(digits.length, value.slice(0, selectionStart).replace(/[^0-9]/g, '').length);
+          input.value = digits;
+          input.setSelectionRange(caret, caret);
+        }
+        updateTag(tag);
+      });
+
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        adjustValue(tag, input, BigInt(input.value || '0'), event.key === 'ArrowUp' ? 1 : -1, 0);
+      });
+
+      field.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || event.button !== 0 || gesture) return;
+        suppressClick = false;
+        gesture = {
+          id: event.pointerId,
+          tag, field, input,
+          x: event.clientX,
+          y: event.clientY,
+          screen: isCents ? null : app
+            ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+            : phoneScreen.getBoundingClientRect(),
+          verticalDirection: 0,
+          start: BigInt(input.value || '0'),
+          dragging: false,
+          onDrag: () => { suppressClick = true; },
+        };
+      });
+      field.addEventListener('lostpointercapture', (event) => {
+        if (event.target === field && gesture?.field === field) finishFieldGesture(event);
+      });
+      field.addEventListener('click', (event) => {
+        if (!suppressClick || event.detail === 0) return;
+        event.preventDefault();
+        suppressClick = false;
+      });
+    }
+
+    function updateTag(tag) {
+      const { price, cents, weight, output } = tag;
+      const centsText = cents.value.padStart(2, '0');
+      price.style.setProperty('--price-digits', Math.max(1, price.value.length));
+      tag.fraction.textContent = ',' + centsText;
+      for (const button of tag.presets) {
+        button.setAttribute('aria-pressed', String(button.dataset.cents === centsText));
+      }
+
+      const grams = BigInt(weight.value || '0');
+      if (grams > 0n && price.value !== '') {
+        const amount = BigInt(price.value) * 100n + BigInt(cents.value || '0');
+        const cost = (amount * 10n + grams / 2n) / grams;
+        output.value = cost.toLocaleString('ru-RU');
+        tag.rate = { amount, grams };
+      } else {
+        output.value = '—';
+        tag.rate = null;
+      }
+      rankTags();
+      saveTags();
+    }
+
+    function compareRates(left, right) {
+      return left.amount * right.grams - right.amount * left.grams;
+    }
+
+    function rankTags() {
+      const valid = tags.filter(tag => tag.rate !== null);
+      let best = valid[0];
+      let worst = valid[0];
+      for (const tag of valid.slice(1)) {
+        if (compareRates(tag.rate, best.rate) < 0n) best = tag;
+        if (compareRates(tag.rate, worst.rate) > 0n) worst = tag;
+      }
+
+      const sameRate = best === worst;
+      for (const tag of tags) {
+        let rank = '';
+        let label = '';
+        if (tag.rate && valid.length > 1) {
+          if (sameRate) {
+            label = 'Одинаковая цена за кг';
+          } else if (compareRates(tag.rate, best.rate) === 0n) {
+            rank = 'best';
+            label = 'Самый выгодный';
+          } else if (compareRates(tag.rate, worst.rate) === 0n) {
+            rank = 'worst';
+            label = 'Самый невыгодный';
+          }
+        }
+        tag.element.dataset.rank = rank;
+        tag.marker.dataset.rank = rank;
+        tag.marker.setAttribute('aria-label', tag.title.textContent + (label ? ', ' + label.toLowerCase() : ''));
+        if (tag.rank.textContent !== label) tag.rank.textContent = label;
+      }
+    }
+
+    function adjustValue(tag, input, start, verticalSteps, horizontalSteps) {
+      const isCents = input === tag.cents;
+      const place = isCents ? 10n : 100n;
+      let higherDigits = start / place + BigInt(verticalSteps);
+      if (higherDigits < 0n) higherDigits = 0n;
+      if (isCents && higherDigits > 9n) higherDigits = 9n;
+      const lowerDigits = ((start % place + BigInt(horizontalSteps)) % place + place) % place;
+      const value = String(higherDigits * place + lowerDigits);
+      const next = isCents ? value.padStart(2, '0') : value;
+      if (input.value === next) return;
+      const direction = BigInt(next) < BigInt(input.value || '0') ? -1 : 1;
+      input.value = next;
+      if (app && !reducedMotion.matches && input !== document.activeElement && !numberAnimations.has(input)) {
+        const motion = input.animate([{ transform: 'translateY(' + 3 * direction + 'px)', opacity: 0.8 },
+          { transform: 'translateY(0)', opacity: 1 }], { duration: 105, easing: 'ease-out' });
+        numberAnimations.set(input, motion);
+        motion.finished.then(() => numberAnimations.delete(input), () => numberAnimations.delete(input));
+      }
+      updateTag(tag);
+    }
+
+    function screenSteps(delta, negativeRange, positiveRange, steps) {
+      const range = delta < 0 ? negativeRange : positiveRange;
+      const fraction = Math.min(1, Math.abs(delta) / Math.max(1, range));
+      return Math.sign(delta) * Math.floor(fraction * steps);
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      if (gesture?.id !== event.pointerId) return;
+      const { x, y, screen } = gesture;
+      const horizontal = event.clientX - x;
+      const vertical = y - event.clientY;
+      const horizontalSteps = screen
+        ? screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen)
+        : Math.trunc(horizontal / centsPixelsPerStep);
+      const verticalSteps = screen
+        ? screenSteps(vertical, screen.bottom - y, y - screen.top, hundredsPerHalfScreen)
+        : Math.trunc(vertical / centsPixelsPerStep);
+      if (screen && !gesture.verticalDirection && verticalSteps !== 0) {
+        gesture.verticalDirection = Math.sign(verticalSteps);
+      }
+
+      if (!gesture.dragging) {
+        if (horizontalSteps === 0 && verticalSteps === 0) return;
+        gesture.dragging = true;
+        gesture.onDrag();
+        gesture.field.setPointerCapture(event.pointerId);
+        gesture.field.classList.add('dragging');
+      }
+      event.preventDefault();
+      const direction = gesture.verticalDirection || 1;
+      adjustValue(gesture.tag, gesture.input, gesture.start, verticalSteps * direction, horizontalSteps);
+    }, { passive: false });
+
+    function finishFieldGesture(event) {
+      if (gesture?.id !== event.pointerId) return;
+      gesture.field.classList.remove('dragging');
+      gesture = undefined;
+    }
+
+    window.addEventListener('pointerup', finishFieldGesture);
+    window.addEventListener('pointercancel', finishFieldGesture);
+
+    function renumberTags() {
+      tags.forEach((tag, index) => {
+        tag.title.textContent = 'Ценник ' + (index + 1);
+      });
+      swipeHint.hidden = tags.length < 2;
+    }
+
+    function setActiveTag(tag) {
+      if (activeTag) activeTag.marker.removeAttribute('aria-current');
+      activeTag = tag;
+      tag.marker.setAttribute('aria-current', 'true');
+      const text = (tags.indexOf(tag) + 1) + ' / ' + tags.length;
+      if (position.textContent !== text) position.textContent = text;
+      saveTags();
+    }
+
+    function centerOffset(tag, railBounds) {
+      const card = tag.element.getBoundingClientRect();
+      return (card.left + card.right - railBounds.left - railBounds.right) / 2;
+    }
+
+    function nearestTag() {
+      const railBounds = rail.getBoundingClientRect();
+      let nearest = tags[0];
+      let distance = Infinity;
+      for (const tag of tags) {
+        const offset = Math.abs(centerOffset(tag, railBounds));
+        if (offset >= distance) continue;
+        nearest = tag;
+        distance = offset;
+      }
+      return nearest;
+    }
+
+    function showTag(tag, behavior = 'instant') {
+      if (settleFrame) cancelAnimationFrame(settleFrame);
+      settleFrame = undefined;
+      setActiveTag(tag);
+      const start = rail.scrollLeft;
+      const distance = centerOffset(tag, rail.getBoundingClientRect());
+      if (behavior !== 'smooth' || Math.abs(distance) < 1 || reducedMotion.matches) {
+        rail.scrollLeft = start + distance;
+        rail.classList.remove('settling');
+        return;
+      }
+      rail.classList.add('settling');
+      const began = performance.now();
+      const duration = Math.min(420, Math.max(270, Math.abs(distance) * 0.9));
+      function settle(now) {
+        const time = Math.min(1, (now - began) / duration);
+        rail.scrollLeft = start + distance * (1 - (1 - time) ** 3);
+        if (time < 1) settleFrame = requestAnimationFrame(settle);
+        else {
+          settleFrame = undefined;
+          rail.classList.remove('settling');
+        }
+      }
+      settleFrame = requestAnimationFrame(settle);
+    }
+
+    function neighbor(tag, direction) {
+      const index = Math.max(0, Math.min(tags.length - 1, tags.indexOf(tag) + direction));
+      return tags[index];
+    }
+
+    document.querySelector('#add-tag').addEventListener('click', () => addTag());
+    document.querySelector('#delete-tag').addEventListener('click', () => {
+      const index = tags.indexOf(activeTag);
+      if (gesture?.tag === activeTag) finishFieldGesture({ pointerId: gesture.id });
+      tags.splice(index, 1);
+      activeTag.element.remove();
+      activeTag.marker.remove();
+      if (tags.length === 0) {
+        addTag();
+        return;
+      }
+      renumberTags();
+      rankTags();
+      showTag(tags[Math.min(index, tags.length - 1)]);
+    });
+    document.querySelector('#reset-tags').addEventListener('click', () => {
+      if (!confirm('Удалить все ценники и начать новое сравнение?')) return;
+      if (gesture) finishFieldGesture({ pointerId: gesture.id });
+      tags.length = 0;
+      rail.replaceChildren();
+      markers.replaceChildren();
+      addTag();
+    });
+
+    rail.addEventListener('scroll', () => {
+      if (tags.length && !settleFrame && !railSwipe) setActiveTag(nearestTag());
+    }, { passive: true });
+    rail.addEventListener('keydown', (event) => {
+      if (event.target !== rail || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+      event.preventDefault();
+      showTag(neighbor(activeTag, event.key === 'ArrowRight' ? 1 : -1), 'smooth');
+    });
+    rail.addEventListener('click', (event) => {
+      if (suppressRailClick) return;
+      const card = event.target.closest('.price-tag');
+      const tag = tags.find(candidate => candidate.element === card);
+      if (tag && tag !== activeTag) showTag(tag, 'smooth');
+    });
+
+    rail.addEventListener('pointerdown', (event) => {
+      suppressRailClick = false;
+      if (tags.length < 2 || !event.isPrimary || event.button !== 0 ||
+          event.target.closest('.editable-field, button')) return;
+      if (settleFrame) cancelAnimationFrame(settleFrame);
+      settleFrame = undefined;
+      railSwipe = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, left: rail.scrollLeft,
+        tag: nearestTag(), dragging: false,
+      };
+    });
+    window.addEventListener('pointermove', (event) => {
+      if (railSwipe?.id !== event.pointerId) return;
+      const delta = event.clientX - railSwipe.x;
+      if (!railSwipe.dragging) {
+        const vertical = Math.abs(event.clientY - railSwipe.y);
+        if (vertical > 12 && vertical > Math.abs(delta)) {
+          railSwipe = undefined;
+          rail.classList.remove('settling');
+          return;
+        }
+        if (Math.abs(delta) < 12) return;
+        railSwipe.dragging = true;
+        suppressRailClick = true;
+        rail.classList.add('swiping');
+        rail.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+      const bounds = rail.getBoundingClientRect();
+      const previous = rail.scrollLeft + centerOffset(neighbor(railSwipe.tag, -1), bounds);
+      const next = rail.scrollLeft + centerOffset(neighbor(railSwipe.tag, 1), bounds);
+      rail.scrollLeft = Math.max(previous, Math.min(next, railSwipe.left - delta));
+    }, { passive: false });
+
+    function finishRailSwipe(event) {
+      if (railSwipe?.id !== event.pointerId) return;
+      const { tag, x, dragging } = railSwipe;
+      railSwipe = undefined;
+      if (!dragging) {
+        if (rail.classList.contains('settling')) showTag(tag, 'smooth');
+        return;
+      }
+      const delta = event.clientX - x;
+      const target = event.type === 'pointerup' && Math.abs(delta) >= 18 ? neighbor(tag, delta < 0 ? 1 : -1) : tag;
+      rail.classList.add('settling');
+      rail.classList.remove('swiping');
+      showTag(target, 'smooth');
+    }
+
+    window.addEventListener('pointerup', finishRailSwipe);
+    window.addEventListener('pointercancel', finishRailSwipe);
+    rail.addEventListener('lostpointercapture', finishRailSwipe);
+    const initial = app?.saved;
+    if (initial?.tags?.length) {
+      for (const tag of initial.tags) addTag(tag.price, tag.cents, tag.weight, false);
+      showTag(tags[Math.min(tags.length - 1, Math.max(0, initial.active))]);
+    } else {
+      addTag('99');
+    }
+  </script>
+</body>
+</html>
