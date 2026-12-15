@@ -187,7 +187,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#f3f1e9' },
+  root: { flex: 1, backgroundColor: '#f4f3ef' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   modalScrim: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: 22 },
   dialog: { padding: 18, borderRadius: 18, gap: 12, backgroundColor: '#fff' },
@@ -196,8 +196,8 @@ const styles = StyleSheet.create({
   repoInput: { paddingHorizontal: 12, minHeight: 48, borderRadius: 9, backgroundColor: '#eef1f4', color: '#141414', fontSize: 15 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   button: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
-  primary: { backgroundColor: '#245c49' },
+  primary: { backgroundColor: '#20201e' },
   primaryLabel: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  link: { color: '#245c49', fontSize: 14, fontWeight: '700' },
+  link: { color: '#20201e', fontSize: 14, fontWeight: '700' },
   disabled: { opacity: 0.6 },
 });

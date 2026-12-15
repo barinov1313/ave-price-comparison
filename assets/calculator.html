@@ -3,20 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f3f1e9">
+  <meta name="theme-color" content="#f4f3ef">
   <title>Цена и вес</title>
   <style>
     :root {
       --paper: #f3f1e9;
-      --surface: #fffefa;
-      --ink: #17241e;
-      --muted: #59645d;
-      --line: #dedfd4;
-      --field: #f0f2eb;
-      --accent: #245c49;
-      --accent-soft: #dcece3;
-      --best: #247549;
-      --worst: #a23138;
+      --surface: #fff;
+      --ink: #20201e;
+      --muted: #62605a;
+      --line: #d9d7d0;
+      --field: #eeede8;
+      --accent: #20201e;
+      --best: #28614b;
+      --worst: #984338;
     }
     * { box-sizing: border-box; }
     body {
@@ -26,7 +25,7 @@
       margin: 0;
       min-height: 100svh;
       padding: clamp(8px, 3vw, 24px);
-      background: #e4e6df;
+      background: #e4e2dc;
       color: var(--ink);
       font: 16px system-ui, sans-serif;
     }
@@ -36,7 +35,7 @@
       border: 1px solid #49515c;
       border-radius: 40px;
       background: #18212b;
-      box-shadow: 0 10px 24px #17241e26;
+      box-shadow: 0 8px 20px #20201e20;
     }
     .phone-screen {
       display: flex;
@@ -109,15 +108,15 @@
       place-items: center;
       padding: 0;
       border: 0;
-      border-radius: 9px;
+      border-radius: 4px;
       background: transparent;
       color: var(--ink);
       font: 600 26px/1 system-ui, sans-serif;
       cursor: pointer;
     }
     .toolbar button:active, .reset-tag:active { background: var(--field); }
-    #add-tag { background: var(--accent); color: #fff; }
-    #delete-tag { color: var(--worst); }
+    #add-tag { background: var(--ink); color: #fff; }
+    #add-tag:active { background: #474642; }
     #tag-position { color: var(--muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
     .tag-rail {
       display: flex;
@@ -137,38 +136,39 @@
       display: grid; flex: 0 0 29px; width: 29px; height: 34px; place-items: center;
       padding: 0; border: 0; background: none; color: #777e82; cursor: pointer;
     }
-    .marker::before { width: 14px; height: 14px; box-sizing: border-box; border: 3px solid currentColor; border-radius: 50%; content: ''; }
-    .marker[aria-current="true"]::before { width: 18px; height: 18px; }
+    .marker::before { width: 10px; height: 10px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50%; content: ''; }
+    .marker[aria-current="true"]::before { width: 15px; height: 15px; background: currentColor; }
     .marker[data-rank="best"] { color: var(--best); }
     .marker[data-rank="worst"] { color: var(--worst); }
     .price-tag {
       flex: 0 0 100%;
       min-width: 0;
       scroll-snap-align: center;
-      padding: 13px 15px 15px;
+      padding: 12px 16px 16px;
       border: 1px solid var(--line);
-      border-radius: 10px;
+      border-radius: 4px;
       background: var(--surface);
     }
-    .price-tag[data-rank="best"] { border-color: #a8c9b4; background: #edf6ed; }
-    .price-tag[data-rank="worst"] { border-color: #d8b2ae; background: #fbefec; }
+    
     .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 11px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
     .reset-tag { display: grid; place-items: center; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #000; cursor: pointer; }
-    .tag-title { margin: 0; font-size: 14px; color: var(--muted); }
-    .tag-rank { font-size: 12px; font-weight: 750; }
-    [data-rank="best"] .tag-rank { color: #21603d; }
-    [data-rank="worst"] .tag-rank { color: #8c2938; }
+    .tag-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .tag-rank { font-size: 12px; font-weight: 650; color: var(--muted); }
+    [data-rank="best"] .tag-rank { color: var(--best); }
+    [data-rank="worst"] .tag-rank { color: var(--worst); }
     .row + .row { margin-top: 16px; }
     label, .label {
       display: block;
       margin-bottom: 6px;
-      font-size: 16px;
-      font-weight: 700;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 650;
       line-height: 1.15;
     }
     .price-heading {
       display: flex;
       flex-wrap: wrap;
+      justify-content: space-between;
       align-items: center;
       justify-content: space-between;
       gap: 6px 8px;
@@ -179,10 +179,8 @@
     .field {
       display: flex;
       align-items: center;
-      min-height: 62px;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      background: var(--field);
+      min-height: 59px;
+      border-bottom: 1px solid var(--line);
     }
     .editable-field {
       touch-action: none;
@@ -190,9 +188,9 @@
       -webkit-user-select: none;
     }
     .field:focus-within, .editable-field.dragging {
-      border-color: var(--accent);
-      outline: 1px solid var(--accent);
-      outline-offset: 1px;
+      outline: 1px solid var(--muted);
+      outline-offset: -1px;
+      background: var(--field);
     }
     input, output {
       padding: 8px 12px;
@@ -212,14 +210,15 @@
       height: 34px;
       min-height: 34px;
       border: 1px solid var(--line);
-      border-radius: 6px;
+      border-radius: 3px;
       color: var(--ink);
       background: var(--surface);
       font: 650 14px/1 system-ui, sans-serif;
       font-variant-numeric: tabular-nums;
     }
     .cents-preset { padding: 0; cursor: pointer; }
-    .cents-preset[aria-pressed="true"], .cents-field { background: var(--accent-soft); }
+    .cents-preset[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .cents-field { background: var(--field); }
     .cents-field { cursor: move; }
     .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
     .price-number {
@@ -239,30 +238,32 @@
     .price-cents { color: var(--muted); flex-shrink: 0; font-size: 0.78em; }
     .grip {
       display: grid;
-      flex: 0 0 48px;
+      flex: 0 0 44px;
       align-self: stretch;
       place-items: center;
-      color: var(--accent);
+      color: var(--muted);
       font-size: 22px;
       cursor: move;
     }
     output { color: var(--ink); overflow-wrap: anywhere; }
-    .muted { background: #e7eae1; }
-    [data-rank="best"] .muted { background: #d8ebdb; }
-    [data-rank="worst"] .muted { background: #f2dcd7; }
+    .muted { border: 0; border-top: 2px solid var(--ink); font-size: 44px; }
+    [data-rank="best"] .muted { border-top-color: var(--best); }
+    [data-rank="worst"] .muted { border-top-color: var(--worst); }
     .ad-slot {
       display: grid;
-      min-height: 66px;
-      place-items: center;
+      min-height: 53px;
+      place-items: center start;
       padding: 12px;
       border: 1px solid var(--line);
       border-radius: 7px;
       color: var(--muted);
       text-align: center;
     }
-    .hint { margin: 8px 25px 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
-    .ad-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
-    .ad-slot.has-banner { padding: 0; background: #000; }
+    .instructions { margin: 0 25px 8px; padding-top: 7px; border-top: 1px solid var(--line); }
+    .hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .hint + .hint { margin-top: 3px; }
+    .ad-slot img { display: block; width: auto; max-width: 100%; max-height: 53px; border-radius: 3px; object-fit: contain; }
+    .ad-slot.has-banner { padding: 0; border: 0; }
     .updates-link { margin: 6px 25px; padding: 10px 0; border: 0; background: transparent; color: var(--accent); font: 700 14px system-ui; cursor: pointer; }
     .android-app body { display: block; min-height: 100%; padding: 0; background: var(--paper); }
     .android-app .phone { width: 100%; border: 0; border-radius: 0; padding: 0; background: var(--paper); box-shadow: none; }
@@ -287,9 +288,11 @@
           </div>
         </div>
         <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
+        <div class="instructions">
+          <p class="hint" id="drag-hint">Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.</p>
+          <p class="hint" id="swipe-hint">Свайп по краю карточки переключает ценник.</p>
+        </div>
         <div class="tag-rail" id="tag-rail" tabindex="0" role="region" aria-label="Ценники" aria-describedby="swipe-hint"></div>
-        <p class="hint" id="swipe-hint">Свайпните по заголовку или краю карточки, чтобы сменить ценник.</p>
-        <p class="hint" id="drag-hint">Цена и вес меняются жестом в поле. Первое движение вверх или вниз прибавляет до 2000, обратное убавляет. Влево и вправо — последние две цифры по кругу.</p>
         <button type="button" id="app-updates" class="updates-link" hidden>Обновления</button>
       </main>
       <div class="android-nav" aria-hidden="true"></div>
