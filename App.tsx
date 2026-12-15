@@ -102,16 +102,20 @@ function Comparison() {
     return () => { mounted = false; };
   }, [loaded, repository]);
 
+  useEffect(() => {
+    if (!loaded || targetIndex.current === null) return;
+    const timer = setTimeout(() => {
+      const index = targetIndex.current;
+      if (index === null) return;
+      targetIndex.current = null;
+      list.current?.scrollTo({ x: index * step, animated: true });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [loaded, step, tags.length]);
+
   const change = useCallback((id: string, field: Field, value: string) => {
     setTags(current => current.map(tag => tag.id === id && tag[field] !== value ? { ...tag, [field]: value } : tag));
   }, []);
-
-  function snapPending() {
-    if (targetIndex.current === null) return;
-    const index = targetIndex.current;
-    targetIndex.current = null;
-    list.current?.scrollTo({ x: index * step, animated: false });
-  }
 
   function addTag() {
     Keyboard.dismiss();
@@ -153,7 +157,7 @@ function Comparison() {
     Keyboard.dismiss();
     targetIndex.current = null;
     setActive(index);
-    list.current?.scrollTo({ x: index * step, animated: false });
+    list.current?.scrollTo({ x: index * step, animated: true });
   }
 
   async function check() {
@@ -229,7 +233,7 @@ function Comparison() {
             <GestureDetector gesture={horizontal}>
               <ScrollView ref={list} horizontal snapToInterval={step} decelerationRate="fast"
                 showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.cards} onContentSizeChange={snapPending}
+                contentContainerStyle={styles.cards}
                 onScroll={event => {
                   if (targetIndex.current !== null) return;
                   const index = Math.round(event.nativeEvent.contentOffset.x / step);
