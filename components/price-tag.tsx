@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useMemo, useRef, useState } from 'react';
-import { Dimensions, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Dimensions, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { adjustedValue, costPerKg, digits, normalize, screenSteps, type Field, type Rank, type Tag } from '../comparison';
 import { color } from '../theme';
@@ -24,7 +24,13 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
   currentValue.current = value;
   const inputRef = useRef<TextInput>(null);
   const small = field === 'cents';
-  const pan = useMemo(() => {
+  useEffect(() => {
+    if (!focused) return;
+    const subscription = Keyboard.addListener('keyboardDidHide', () => inputRef.current?.blur());
+    return () => subscription.remove();
+  }, [focused]);
+
+  const fieldGesture = useMemo(() => {
     let start = 0n;
     let originX = 0;
     let originY = 0;
@@ -32,19 +38,19 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
     let height = 0;
     let verticalDirection = 0;
     let last = '';
-    return Gesture.Pan().minDistance(5).maxPointers(1).runOnJS(true)
+    const pan = Gesture.Pan().minDistance(5).maxPointers(1).runOnJS(true)
       .blocksExternalGesture(...scrollGestures)
-      .onBegin(event => {
+      .onStart(event => {
         last = currentValue.current;
         start = BigInt(last || '0');
-        originX = event.absoluteX;
-        originY = event.absoluteY;
+        originX = event.absoluteX - event.translationX;
+        originY = event.absoluteY - event.translationY;
         ({ width, height } = Dimensions.get('window'));
         verticalDirection = 0;
       })
       .onUpdate(event => {
-        const x = event.absoluteX - originX;
-        const y = originY - event.absoluteY;
+        const x = event.translationX;
+        const y = -event.translationY;
         const horizontal = small ? Math.trunc(x / 12) : screenSteps(x, originX, width - originX, 99);
         const vertical = small ? Math.trunc(y / 12) : screenSteps(y, height - originY, originY, 20);
         if (!small && verticalDirection === 0 && vertical !== 0) verticalDirection = Math.sign(vertical);
@@ -54,6 +60,10 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
         last = next;
         onChange(tag.id, field, next);
       });
+    const tap = Gesture.Tap().runOnJS(true).onEnd((_event, success) => {
+      if (success) inputRef.current?.focus();
+    });
+    return Gesture.Race(pan, tap);
   }, [field, onChange, scrollGestures, small, tag.id]);
 
   function typed(next: string) {
@@ -66,8 +76,12 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
   }
 
   return (
-    <GestureDetector gesture={pan}>
-      <View style={[styles.field, small && styles.smallField, focused && styles.fieldFocused]}>
+    <GestureDetector gesture={fieldGesture}>
+      <View accessible={!focused} accessibilityRole="button" accessibilityLabel={labels[field]}
+        accessibilityValue={{ text: value || 'Пусто' }} accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={event => {
+          if (event.nativeEvent.actionName === 'activate') inputRef.current?.focus();
+        }} style={[styles.field, small && styles.smallField, focused && styles.fieldFocused]}>
         <View style={[styles.editable, small && styles.smallEditable]}>
           {!focused && (
             <View pointerEvents="none" style={styles.numerals} importantForAccessibility="no-hide-descendants">
@@ -76,6 +90,7 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
             </View>
           )}
           <TextInput ref={inputRef} value={value} inputMode="numeric" keyboardType="number-pad"
+            pointerEvents={focused ? 'auto' : 'none'} importantForAccessibility={focused ? 'auto' : 'no'}
             selectTextOnFocus={small} onChangeText={typed} onFocus={() => setFocused(true)} onBlur={blur}
             accessibilityLabel={labels[field]} autoCorrect={false} underlineColorAndroid="transparent"
             cursorColor={color.mint} selectionColor={color.mintDark}
