@@ -153,9 +153,15 @@
     .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 11px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
     .reset-tag { display: grid; place-items: center; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #000; cursor: pointer; }
     .tag-title { margin: 0; font-size: 17px; font-weight: 700; }
-    .tag-rank { font-size: 12px; font-weight: 650; color: var(--muted); }
-    [data-rank="best"] .tag-rank { color: var(--best); }
-    [data-rank="worst"] .tag-rank { color: var(--worst); }
+    .tag-rank {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .row + .row { margin-top: 16px; }
     label, .label {
       display: block;
