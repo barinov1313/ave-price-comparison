@@ -27,12 +27,18 @@ function restoredTags(value: unknown): Tag[] {
 }
 
 function IconButton({ label, symbol, tone, onPress }: {
-  label: string; symbol: string; tone?: 'positive' | 'negative'; onPress: () => void;
+  label: string; symbol: 'trash' | '×' | '+'; tone?: 'positive' | 'negative'; onPress: () => void;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      android_ripple={{ color: color.border }} style={[styles.icon, tone === 'positive' && styles.add, tone === 'negative' && styles.remove]}>
-      <Text style={[styles.iconText, tone === 'positive' && styles.addText, tone === 'negative' && styles.removeText]}>{symbol}</Text>
+      android_ripple={{ color: color.border }} style={[styles.icon, symbol === 'trash' && styles.trash, tone === 'positive' && styles.add, tone === 'negative' && styles.remove]}>
+      {symbol === 'trash' ? (
+        <View style={styles.trashIcon}>
+          <View style={styles.trashHandle} />
+          <View style={styles.trashLid} />
+          <View style={styles.trashBin} />
+        </View>
+      ) : <Text style={[styles.iconText, tone === 'positive' && styles.addText, tone === 'negative' && styles.removeText]}>{symbol}</Text>}
     </Pressable>
   );
 }
@@ -137,6 +143,19 @@ function Comparison() {
     ]);
   }
 
+  const resetTag = useCallback((id: string) => {
+    Keyboard.dismiss();
+    const empty = newTag(String(nextId.current++));
+    setTags(current => current.map(tag => tag.id === id ? empty : tag));
+  }, []);
+
+  function goToTag(index: number) {
+    Keyboard.dismiss();
+    targetIndex.current = null;
+    setActive(index);
+    list.current?.scrollTo({ x: index * step, animated: false });
+  }
+
   async function check() {
     const name = repositoryName(draftRepo);
     if (!name) {
@@ -179,13 +198,31 @@ function Comparison() {
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
       <View style={styles.toolbar}>
-        <IconButton label="Начать новое сравнение" symbol="↻" onPress={resetTags} />
+        <IconButton label="Удалить все ценники" symbol="trash" onPress={resetTags} />
         <Text style={styles.position} accessibilityLiveRegion="polite">{active + 1} / {tags.length}</Text>
         <View style={styles.toolbarActions}>
           <IconButton label="Удалить текущий ценник" symbol="×" tone="negative" onPress={deleteTag} />
           <IconButton label="Добавить ценник" symbol="+" tone="positive" onPress={addTag} />
         </View>
       </View>
+      {loaded && (
+        <View style={styles.markersBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.markers} accessibilityLabel="Переход между ценниками">
+            {tags.map((tag, index) => {
+              const rank = ranks.get(tag.id);
+              const tint = rank === 'best' ? color.mint : rank === 'worst' ? color.rose : color.secondary;
+              const suffix = rank === 'best' ? ', самый выгодный' : rank === 'worst' ? ', самый невыгодный' : '';
+              return (
+                <Pressable key={tag.id} accessibilityRole="button" accessibilityLabel={'Ценник ' + (index + 1) + suffix}
+                  accessibilityState={{ selected: active === index }} style={styles.markerButton} onPress={() => goToTag(index)}>
+                  <View style={[styles.marker, { borderColor: tint }, active === index && styles.markerActive]} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
       {!loaded ? <ActivityIndicator color={color.mint} style={styles.loading} /> : (
         <GestureDetector gesture={vertical}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -199,7 +236,7 @@ function Comparison() {
                   setActive(Math.min(tags.length - 1, Math.max(0, index)));
                 }} scrollEventThrottle={32}>
                 {tags.map((tag, index) => <PriceTag key={tag.id} tag={tag} index={index} rank={ranks.get(tag.id)}
-                  width={cardWidth} onChange={change} scrollGestures={scrollGestures} />)}
+                  width={cardWidth} onChange={change} onReset={resetTag} scrollGestures={scrollGestures} />)}
               </ScrollView>
             </GestureDetector>
             {tags.length > 1 && <Text style={styles.hint}>{rankDescription}</Text>}
@@ -252,6 +289,16 @@ const styles = StyleSheet.create({
   add: { backgroundColor: color.mint }, addText: { color: color.background },
   remove: { backgroundColor: color.worstSurface }, removeText: { color: color.rose },
   position: { color: color.secondary, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  trash: { backgroundColor: '#dce8e2' },
+  trashIcon: { alignItems: 'center', gap: 1 },
+  trashHandle: { width: 7, height: 3, borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: color.black },
+  trashLid: { width: 20, height: 2, borderRadius: 1, backgroundColor: color.black },
+  trashBin: { width: 14, height: 14, borderWidth: 2, borderTopWidth: 0, borderColor: color.black, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  markersBar: { alignItems: 'center', paddingHorizontal: side },
+  markers: { paddingHorizontal: 2, alignItems: 'center' },
+  markerButton: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
+  marker: { width: 15, height: 15, borderRadius: 7.5, borderWidth: 3 },
+  markerActive: { width: 19, height: 19, borderRadius: 9.5 },
   cards: { paddingHorizontal: side, gap, paddingVertical: 5, alignItems: 'flex-start' },
   hint: { marginHorizontal: side, marginTop: 8, color: color.secondary, fontSize: 13, lineHeight: 18 },
   updateLink: { alignSelf: 'flex-start', marginHorizontal: side, minHeight: 44, justifyContent: 'center' },

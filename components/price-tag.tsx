@@ -88,14 +88,21 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
   );
 }
 
-export function PriceTag({ tag, index, rank, width, onChange, scrollGestures }: {
-  tag: Tag; index: number; rank?: Rank; width: number; onChange: Change; scrollGestures: ScrollGesture[];
+export function PriceTag({ tag, index, rank, width, onChange, onReset, scrollGestures }: {
+  tag: Tag; index: number; rank?: Rank; width: number; onChange: Change;
+  onReset: (id: string) => void; scrollGestures: ScrollGesture[];
 }) {
   return (
     <View style={[styles.card, { width }, rank === 'best' && styles.best, rank === 'worst' && styles.worst]}>
       <View style={styles.heading}>
-        <Text style={styles.title}>Ценник {index + 1}</Text>
-        {rank && <Text style={[styles.rank, rank === 'best' && styles.goodText, rank === 'worst' && styles.badText]}>{rankLabels[rank]}</Text>}
+        <View style={styles.headingText}>
+          <Text style={styles.title}>Ценник {index + 1}</Text>
+          {rank && <Text style={[styles.rank, rank === 'best' && styles.goodText, rank === 'worst' && styles.badText]}>{rankLabels[rank]}</Text>}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Очистить этот ценник"
+          onPress={() => onReset(tag.id)} android_ripple={{ color: '#0002' }} style={styles.reset}>
+          <Text style={styles.resetIcon}>⟳</Text>
+        </Pressable>
       </View>
       <View style={styles.section}>
         <View style={styles.priceHeader}>
@@ -133,7 +140,10 @@ const styles = StyleSheet.create({
   card: { padding: 14, gap: 14, borderRadius: 18, borderWidth: 1, borderColor: color.border, backgroundColor: color.card },
   best: { backgroundColor: color.bestSurface, borderColor: color.mint },
   worst: { backgroundColor: color.worstSurface, borderColor: color.rose },
-  heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
+  heading: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' },
+  headingText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  reset: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 9, backgroundColor: '#e5eee9' },
+  resetIcon: { color: color.black, fontSize: 28, fontWeight: '700', includeFontPadding: false },
   title: { color: color.secondary, fontSize: 14, fontWeight: '700' },
   rank: { color: color.secondary, fontSize: 13, fontWeight: '700' },
   goodText: { color: color.mint }, badText: { color: color.rose },
