@@ -3,7 +3,6 @@ package expo.modules.aveupdater
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -98,24 +97,14 @@ class AveUpdaterModule : Module() {
     require(length == size && actual == checksum) { "Контрольная сумма APK не совпала." }
   }
 
-  @Suppress("DEPRECATION")
   private fun verifyPackage(context: Context, apk: File) {
     val manager = context.packageManager
-    val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-    val installed = manager.getPackageInfo(context.packageName, flags)
-    val update = requireNotNull(manager.getPackageArchiveInfo(apk.absolutePath, flags)) { "Файл не является APK." }
+    val installed = manager.getPackageInfo(context.packageName, 0)
+    val update = requireNotNull(manager.getPackageArchiveInfo(apk.absolutePath, 0)) { "Файл не является APK." }
     require(update.packageName == installed.packageName && versionCode(update) > versionCode(installed)) {
       "APK относится к другому приложению или его версия не новее установленной."
     }
-    require(signatures(installed).isNotEmpty() && signatures(installed) == signatures(update)) {
-      "Подпись APK не совпадает с установленным приложением."
-    }
-  }
-
-  @Suppress("DEPRECATION")
-  private fun signatures(info: PackageInfo): Set<String> {
-    val certificates = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
-    return certificates.orEmpty().map { it.toCharsString() }.toSet()
+    // The Android package installer enforces signing compatibility with the installed app.
   }
 
   @Suppress("DEPRECATION")

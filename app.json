@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ave Price Comparison",
     "slug": "ave-price-comparison",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/ave-icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.barinov1313.avepricecomparison",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/ave-icon.png",
