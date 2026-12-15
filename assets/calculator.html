@@ -16,6 +16,12 @@
       --accent: #20201e;
       --best: #28614b;
       --worst: #984338;
+      --best-card: #f5f8f5;
+      --worst-card: #fbf6f4;
+      --best-border: #749985;
+      --worst-border: #b68177;
+      --best-result: #eaf3ed;
+      --worst-result: #f7ece9;
     }
     * { box-sizing: border-box; }
     body {
@@ -149,6 +155,8 @@
       border-radius: 4px;
       background: var(--surface);
     }
+    .price-tag[data-rank="best"] { border-color: var(--best-border); background: var(--best-card); }
+    .price-tag[data-rank="worst"] { border-color: var(--worst-border); background: var(--worst-card); }
     
     .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 11px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
     .reset-tag { display: grid; place-items: center; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #000; cursor: pointer; }
@@ -253,8 +261,16 @@
     }
     output { color: var(--ink); overflow-wrap: anywhere; }
     .muted { border: 0; border-top: 2px solid var(--ink); font-size: 44px; }
-    [data-rank="best"] .muted { border-top-color: var(--best); }
-    [data-rank="worst"] .muted { border-top-color: var(--worst); }
+    [data-rank="best"] .muted {
+      border-top-color: var(--best);
+      background: var(--best-result);
+      color: var(--best);
+    }
+    [data-rank="worst"] .muted {
+      border-top-color: var(--worst);
+      background: var(--worst-result);
+      color: var(--worst);
+    }
     .ad-slot {
       display: grid;
       min-height: 53px;
@@ -522,8 +538,10 @@
       const grams = BigInt(weight.value || '0');
       if (grams > 0n && price.value !== '') {
         const amount = BigInt(price.value) * 100n + BigInt(cents.value || '0');
-        const cost = (amount * 10n + grams / 2n) / grams;
-        output.value = cost.toLocaleString('ru-RU');
+        const costInCents = (amount * 1000n + grams / 2n) / grams;
+        const rubles = (costInCents / 100n).toLocaleString('ru-RU');
+        const kopecks = String(costInCents % 100n).padStart(2, '0');
+        output.value = rubles + ',' + kopecks;
         tag.rate = { amount, grams };
       } else {
         output.value = '—';
