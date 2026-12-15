@@ -1,17 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import bundledCalculator from './embedded-calculator.generated';
 import { appVersion, checkUpdates, defaultRepository, installUpdate, repositoryName, type Release } from './updates';
 
 const storageKey = 'ave-price-comparison-v1';
 const localOrigin = 'https://ave.local/';
-const calculatorAsset = require('./assets/calculator.html');
-const bannerAsset = require('./assets/ave-banner.png');
 type Tag = { price: string; cents: string; weight: string };
 type Saved = { tags: Tag[]; active: number };
 
@@ -36,7 +33,6 @@ function Calculator() {
   const saved = useRef<Saved>({ tags: [], active: 0 });
   const repositoryRef = useRef(defaultRepository);
   const [document, setDocument] = useState<{ html: string; baseUrl: string }>();
-  const [loadError, setLoadError] = useState(false);
   const [repository, setRepository] = useState(defaultRepository);
   const [draftRepo, setDraftRepo] = useState(defaultRepository);
   const [updateOpen, setUpdateOpen] = useState(false);
@@ -47,10 +43,7 @@ function Calculator() {
   useEffect(() => {
     let alive = true;
     async function prepare() {
-      const [assets, raw] = await Promise.all([
-        Asset.loadAsync([calculatorAsset, bannerAsset]),
-        AsyncStorage.getItem(storageKey).catch(() => null),
-      ]);
+      const raw = await AsyncStorage.getItem(storageKey).catch(() => null);
       if (!alive) return;
       if (raw) {
         try {
@@ -62,20 +55,16 @@ function Calculator() {
           saved.current = { tags: [], active: 0 };
         }
       }
-      const [htmlUri, bannerUri] = assets.map(asset => asset.localUri);
-      if (!htmlUri || !bannerUri) throw new Error('Calculator assets unavailable');
-      const [html, banner] = await Promise.all([new File(htmlUri).text(), new File(bannerUri).base64()]);
-      if (!alive) return;
       const config = JSON.stringify({
-        saved: saved.current, version: appVersion, banner: 'data:image/png;base64,' + banner,
+        saved: saved.current, version: appVersion, banner: 'data:image/png;base64,' + bundledCalculator.banner,
       }).replace(/</g, '\\u003c');
       const policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;\">";
-      const combined = html.replace('</head>', policy + '<script>window.__AVE_APP__=' + config + ';</script></head>');
+      const combined = bundledCalculator.html.replace('</head>', policy + '<script>window.__AVE_APP__=' + config + ';</script></head>');
       setRepository(repositoryRef.current);
       setDraftRepo(repositoryRef.current);
       setDocument({ html: combined, baseUrl: localOrigin });
     }
-    prepare().catch(() => { if (alive) setLoadError(true); });
+    prepare();
     return () => { alive = false; };
   }, []);
 
@@ -160,7 +149,7 @@ function Calculator() {
           mixedContentMode="never" overScrollMode="never" style={styles.root} />
       ) : (
         <View style={styles.loading}>
-          {loadError ? <Text>Не удалось открыть встроенный калькулятор.</Text> : <ActivityIndicator color="#006987" />}
+          <ActivityIndicator color="#24604d" />
         </View>
       )}
       <Modal visible={updateOpen} transparent animationType="none" onRequestClose={() => setUpdateOpen(false)}>
@@ -198,7 +187,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff' },
+  root: { flex: 1, backgroundColor: '#f3f1e9' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   modalScrim: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: 22 },
   dialog: { padding: 18, borderRadius: 18, gap: 12, backgroundColor: '#fff' },
@@ -207,8 +196,8 @@ const styles = StyleSheet.create({
   repoInput: { paddingHorizontal: 12, minHeight: 48, borderRadius: 9, backgroundColor: '#eef1f4', color: '#141414', fontSize: 15 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   button: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
-  primary: { backgroundColor: '#006987' },
+  primary: { backgroundColor: '#245c49' },
   primaryLabel: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  link: { color: '#006987', fontSize: 14, fontWeight: '700' },
+  link: { color: '#245c49', fontSize: 14, fontWeight: '700' },
   disabled: { opacity: 0.6 },
 });

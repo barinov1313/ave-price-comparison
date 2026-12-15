@@ -3,9 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eef1f4">
+  <meta name="theme-color" content="#f3f1e9">
   <title>Цена и вес</title>
   <style>
+    :root {
+      --paper: #f3f1e9;
+      --surface: #fffefa;
+      --ink: #17241e;
+      --muted: #59645d;
+      --line: #dedfd4;
+      --field: #f0f2eb;
+      --accent: #245c49;
+      --accent-soft: #dcece3;
+      --best: #247549;
+      --worst: #a23138;
+    }
     * { box-sizing: border-box; }
     body {
       display: grid;
@@ -14,8 +26,8 @@
       margin: 0;
       min-height: 100svh;
       padding: clamp(8px, 3vw, 24px);
-      background: radial-gradient(ellipse at 50% 28%, #f5f9fb, #dce5ec);
-      color: #141414;
+      background: #e4e6df;
+      color: var(--ink);
       font: 16px system-ui, sans-serif;
     }
     .phone {
@@ -24,7 +36,7 @@
       border: 1px solid #49515c;
       border-radius: 40px;
       background: #18212b;
-      box-shadow: 0 16px 42px #192c4233, inset 0 0 0 2px #303a45;
+      box-shadow: 0 10px 24px #17241e26;
     }
     .phone-screen {
       display: flex;
@@ -32,7 +44,7 @@
       min-height: min(740px, calc(100svh - 64px));
       overflow: hidden;
       border-radius: 32px;
-      background: #fff;
+      background: var(--paper);
     }
     .status-bar {
       position: relative;
@@ -86,31 +98,32 @@
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 6px;
-      margin-bottom: 12px;
-      padding-inline: 8px;
+      margin-bottom: 4px;
+      padding-inline: 17px;
     }
     .toolbar-actions { display: flex; justify-self: end; gap: 4px; }
     .toolbar button {
       display: grid;
-      width: 43px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       place-items: center;
       padding: 0;
       border: 0;
-      border-radius: 12px;
-      background: #e4edf3;
-      color: #233e52;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
       font: 600 26px/1 system-ui, sans-serif;
       cursor: pointer;
     }
-    #add-tag { background: #006987; color: #fff; }
-    #delete-tag { background: #f7e9e9; color: #8d2937; }
-    #tag-position { color: #526170; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .toolbar button:active, .reset-tag:active { background: var(--field); }
+    #add-tag { background: var(--accent); color: #fff; }
+    #delete-tag { color: var(--worst); }
+    #tag-position { color: var(--muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
     .tag-rail {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       overflow-x: auto;
-      padding: 3px 24px 5px;
+      padding: 5px 25px 6px;
       scroll-snap-type: x mandatory;
       scrollbar-width: none;
       overscroll-behavior-x: contain;
@@ -121,42 +134,43 @@
     .tag-rail.swiping { cursor: grabbing; user-select: none; }
     .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
     .marker {
-      display: grid; flex: 0 0 29px; height: 34px; place-items: center;
+      display: grid; flex: 0 0 29px; width: 29px; height: 34px; place-items: center;
       padding: 0; border: 0; background: none; color: #777e82; cursor: pointer;
     }
     .marker::before { width: 14px; height: 14px; box-sizing: border-box; border: 3px solid currentColor; border-radius: 50%; content: ''; }
     .marker[aria-current="true"]::before { width: 18px; height: 18px; }
-    .marker[data-rank="best"] { color: #16874a; }
-    .marker[data-rank="worst"] { color: #bc303e; }
+    .marker[data-rank="best"] { color: var(--best); }
+    .marker[data-rank="worst"] { color: var(--worst); }
     .price-tag {
       flex: 0 0 100%;
       min-width: 0;
       scroll-snap-align: center;
-      padding: 10px;
-      border: 2px solid #d5dfe6;
-      border-radius: 16px;
-      background: #f8fafc;
+      padding: 13px 15px 15px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
     }
-    .price-tag[data-rank="best"] { border-color: #3c865d; background: #e8f6ec; }
-    .price-tag[data-rank="worst"] { border-color: #b65460; background: #fbecef; }
-    .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
-    .reset-tag { margin-left: auto; width: 38px; height: 38px; border: 0; border-radius: 8px; background: #e4edf3; color: #000; font: 700 25px/1 system-ui; cursor: pointer; }
-    .tag-title { margin: 0; font-size: 15px; color: #35485a; }
+    .price-tag[data-rank="best"] { border-color: #a8c9b4; background: #edf6ed; }
+    .price-tag[data-rank="worst"] { border-color: #d8b2ae; background: #fbefec; }
+    .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 11px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    .reset-tag { display: grid; place-items: center; margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #000; cursor: pointer; }
+    .tag-title { margin: 0; font-size: 14px; color: var(--muted); }
     .tag-rank { font-size: 12px; font-weight: 750; }
     [data-rank="best"] .tag-rank { color: #21603d; }
     [data-rank="worst"] .tag-rank { color: #8c2938; }
-    .row + .row { margin-top: 13px; }
+    .row + .row { margin-top: 16px; }
     label, .label {
       display: block;
       margin-bottom: 6px;
-      font-size: 23px;
-      font-weight: 750;
+      font-size: 16px;
+      font-weight: 700;
       line-height: 1.15;
     }
     .price-heading {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: space-between;
       gap: 6px 8px;
       margin-bottom: 6px;
     }
@@ -165,10 +179,10 @@
     .field {
       display: flex;
       align-items: center;
-      min-height: 56px;
-      border: 2px solid #141414;
-      border-radius: 6px;
-      background: #fff;
+      min-height: 62px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--field);
     }
     .editable-field {
       touch-action: none;
@@ -176,13 +190,13 @@
       -webkit-user-select: none;
     }
     .field:focus-within, .editable-field.dragging {
-      border-color: #007399;
-      outline: 2px solid #007399;
-      outline-offset: 2px;
+      border-color: var(--accent);
+      outline: 1px solid var(--accent);
+      outline-offset: 1px;
     }
     input, output {
       padding: 8px 12px;
-      font: 650 34px/1.2 system-ui, sans-serif;
+      font: 650 38px/1.1 system-ui, sans-serif;
       font-variant-numeric: tabular-nums;
     }
     input {
@@ -194,18 +208,18 @@
       background: transparent;
     }
     .cents-preset, .cents-field {
-      width: 32px;
+      width: 33px;
       height: 34px;
       min-height: 34px;
-      border: 1px solid #84949b;
-      border-radius: 5px;
-      color: #141414;
-      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--ink);
+      background: var(--surface);
       font: 650 14px/1 system-ui, sans-serif;
       font-variant-numeric: tabular-nums;
     }
     .cents-preset { padding: 0; cursor: pointer; }
-    .cents-preset[aria-pressed="true"], .cents-field { background: #e4f6fb; }
+    .cents-preset[aria-pressed="true"], .cents-field { background: var(--accent-soft); }
     .cents-field { cursor: move; }
     .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
     .price-number {
@@ -214,7 +228,7 @@
       min-width: 0;
       align-items: baseline;
       padding: 0 12px;
-      font: 650 34px/1.2 system-ui, sans-serif;
+      font: 650 38px/1.1 system-ui, sans-serif;
       font-variant-numeric: tabular-nums;
     }
     .price-number input {
@@ -222,39 +236,36 @@
       min-width: 1ch;
       padding-inline: 0;
     }
-    .price-cents { color: #626b73; flex-shrink: 0; }
+    .price-cents { color: var(--muted); flex-shrink: 0; font-size: 0.78em; }
     .grip {
       display: grid;
-      flex: 0 0 54px;
+      flex: 0 0 48px;
       align-self: stretch;
       place-items: center;
-      border-left: 1px solid #b7d9e3;
-      border-radius: 0 4px 4px 0;
-      background: #e4f6fb;
-      color: #006987;
+      color: var(--accent);
       font-size: 22px;
       cursor: move;
     }
-    output { color: #39434c; overflow-wrap: anywhere; }
-    .muted { background: #eef1f4; }
-    [data-rank="best"] .muted { background: #d3efdc; }
-    [data-rank="worst"] .muted { background: #f7dce1; }
+    output { color: var(--ink); overflow-wrap: anywhere; }
+    .muted { background: #e7eae1; }
+    [data-rank="best"] .muted { background: #d8ebdb; }
+    [data-rank="worst"] .muted { background: #f2dcd7; }
     .ad-slot {
       display: grid;
       min-height: 66px;
       place-items: center;
       padding: 12px;
-      border: 3px solid #141414;
-      border-radius: 6px;
-      color: #39434c;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
       text-align: center;
     }
-    .hint { margin: 8px 24px 0; color: #4b5760; font-size: 13px; }
+    .hint { margin: 8px 25px 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
     .ad-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
     .ad-slot.has-banner { padding: 0; background: #000; }
-    .updates-link { margin: 8px 24px; padding: 6px 0; border: 0; background: transparent; color: #006987; font: 700 14px system-ui; cursor: pointer; }
-    .android-app body { display: block; min-height: 100%; padding: 0; background: #fff; }
-    .android-app .phone { width: 100%; border: 0; border-radius: 0; padding: 0; background: #fff; box-shadow: none; }
+    .updates-link { margin: 6px 25px; padding: 10px 0; border: 0; background: transparent; color: var(--accent); font: 700 14px system-ui; cursor: pointer; }
+    .android-app body { display: block; min-height: 100%; padding: 0; background: var(--paper); }
+    .android-app .phone { width: 100%; border: 0; border-radius: 0; padding: 0; background: var(--paper); box-shadow: none; }
     .android-app .phone-screen { min-height: 100vh; border-radius: 0; }
     .android-app .status-bar, .android-app .android-nav { display: none; }
   </style>
@@ -289,7 +300,7 @@
       <div class="tag-heading">
         <h2 class="tag-title"></h2>
         <span class="tag-rank"></span>
-        <button type="button" class="reset-tag" aria-label="Очистить этот ценник" title="Очистить этот ценник">⟳</button>
+        <button type="button" class="reset-tag" aria-label="Очистить этот ценник" title="Очистить этот ценник"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 0 0-13.6-3.6L4 9m0 10v-5h5m-5 0a8 8 0 0 0 13.6 3.6L20 15"/></svg></button>
       </div>
       <div class="row">
         <div class="price-heading">
@@ -308,14 +319,14 @@
             <input data-input="price" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="—" aria-describedby="drag-hint">
             <span class="price-cents" aria-hidden="true">,00</span>
           </div>
-          <span class="grip" aria-hidden="true">↕↔</span>
+        <span class="grip" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></span>
         </div>
       </div>
       <div class="row">
         <label data-label="weight">Вес, г</label>
         <div class="field editable-field">
           <input data-input="weight" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="—" aria-describedby="drag-hint">
-          <span class="grip" aria-hidden="true">↕↔</span>
+        <span class="grip" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></span>
         </div>
       </div>
       <div class="row">
@@ -575,7 +586,7 @@
       return Math.sign(delta) * Math.floor(fraction * steps);
     }
 
-    window.addEventListener('pointermove', (event) => {
+    function moveFieldGesture(event) {
       if (gesture?.id !== event.pointerId) return;
       const { x, y, screen } = gesture;
       const horizontal = event.clientX - x;
@@ -600,10 +611,13 @@
       event.preventDefault();
       const direction = gesture.verticalDirection || 1;
       adjustValue(gesture.tag, gesture.input, gesture.start, verticalSteps * direction, horizontalSteps);
-    }, { passive: false });
+    }
+
+    window.addEventListener('pointermove', moveFieldGesture, { passive: false });
 
     function finishFieldGesture(event) {
       if (gesture?.id !== event.pointerId) return;
+      if (event.type === 'pointerup' && gesture.dragging) moveFieldGesture(event);
       gesture.field.classList.remove('dragging');
       gesture = undefined;
     }
@@ -766,7 +780,9 @@
 
     window.addEventListener('pointerup', finishRailSwipe);
     window.addEventListener('pointercancel', finishRailSwipe);
-    rail.addEventListener('lostpointercapture', finishRailSwipe);
+    rail.addEventListener('lostpointercapture', (event) => {
+      if (event.target === rail) finishRailSwipe(event);
+    });
     const initial = app?.saved;
     if (initial?.tags?.length) {
       for (const tag of initial.tags) addTag(tag.price, tag.cents, tag.weight, false);

@@ -40,3 +40,5 @@ yarn-error.*
 /ios
 /android
 /modules/*/android/build/
+/embedded-calculator.generated.json
+/embedded-calculator.generated.js

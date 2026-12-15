@@ -10,6 +10,7 @@ Android-приложение на Expo. Интерфейс калькулято�
 
 ```powershell
 npm ci
+node metro.config.js
 npx expo prebuild --platform android --no-install
 # Укажите полный путь к PKCS#12 и передайте пароль через переменную среды.
 # Файл подписания должен содержать ключ с псевдонимом ave-price.

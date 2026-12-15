@@ -8,8 +8,7 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "plugins": [
-      "./plugins/with-release-signing.cjs",
-      "expo-asset"
+      "./plugins/with-release-signing.cjs"
     ],
     "splash": {
       "image": "./assets/ave-icon.png",
