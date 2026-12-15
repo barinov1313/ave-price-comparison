@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { adjustedValue, costPerKg, digits, normalize, screenSteps, type Field, type Rank, type Tag } from '../comparison';
@@ -11,7 +11,7 @@ const presets = ['00', '90', '99'];
 const labels = { price: 'Цена', cents: 'Копейки', weight: 'Вес в граммах' };
 const rankLabels = { best: 'Самый выгодный', worst: 'Самый невыгодный', equal: 'Одинаковая цена за кг' };
 
-type ScrollGesture = ReturnType<typeof Gesture.Native>;
+type ScrollGesture = ReturnType<typeof Gesture.Native> | ReturnType<typeof Gesture.Pan>;
 type Change = (id: string, field: Field, value: string) => void;
 
 function NumericField({ tag, field, onChange, scrollGestures }: {
@@ -40,12 +40,16 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
     let last = '';
     const pan = Gesture.Pan().minDistance(5).maxPointers(1).runOnJS(true)
       .blocksExternalGesture(...scrollGestures)
-      .onStart(event => {
+      .onTouchesDown(event => {
+        const touch = event.changedTouches[0];
+        if (!touch) return;
+        originX = touch.absoluteX;
+        originY = touch.absoluteY;
+        ({ width, height } = Dimensions.get('screen'));
+      })
+      .onStart(() => {
         last = currentValue.current;
         start = BigInt(last || '0');
-        originX = event.absoluteX - event.translationX;
-        originY = event.absoluteY - event.translationY;
-        ({ width, height } = Dimensions.get('window'));
         verticalDirection = 0;
       })
       .onUpdate(event => {
@@ -76,12 +80,7 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
   }
 
   return (
-    <GestureDetector gesture={fieldGesture}>
-      <View accessible={!focused} accessibilityRole="button" accessibilityLabel={labels[field]}
-        accessibilityValue={{ text: value || 'Пусто' }} accessibilityActions={[{ name: 'activate' }]}
-        onAccessibilityAction={event => {
-          if (event.nativeEvent.actionName === 'activate') inputRef.current?.focus();
-        }} style={[styles.field, small && styles.smallField, focused && styles.fieldFocused]}>
+      <View style={[styles.field, small && styles.smallField, focused && styles.fieldFocused]}>
         <View style={[styles.editable, small && styles.smallEditable]}>
           {!focused && (
             <View pointerEvents="none" style={styles.numerals} importantForAccessibility="no-hide-descendants">
@@ -98,12 +97,21 @@ function NumericField({ tag, field, onChange, scrollGestures }: {
           {field === 'price' && <NumberFlow value={',' + normalize(tag.cents, 'cents')} color={color.secondary} />}
         </View>
         {!small && <Text style={styles.arrows} importantForAccessibility="no">↕↔</Text>}
+        {(!focused || !small) && (
+          <GestureDetector gesture={fieldGesture}>
+            <View collapsable={false} pointerEvents="box-only" accessible={!focused} accessibilityRole="button"
+              accessibilityLabel={labels[field]} accessibilityValue={{ text: value || 'Пусто' }}
+              accessibilityActions={[{ name: 'activate' }]}
+              onAccessibilityAction={event => {
+                if (event.nativeEvent.actionName === 'activate') inputRef.current?.focus();
+              }} style={[StyleSheet.absoluteFill, focused && styles.arrowGestureSurface]} />
+          </GestureDetector>
+        )}
       </View>
-    </GestureDetector>
   );
 }
 
-export function PriceTag({ tag, index, rank, width, onChange, onReset, scrollGestures }: {
+export const PriceTag = memo(function PriceTag({ tag, index, rank, width, onChange, onReset, scrollGestures }: {
   tag: Tag; index: number; rank?: Rank; width: number; onChange: Change;
   onReset: (id: string) => void; scrollGestures: ScrollGesture[];
 }) {
@@ -149,7 +157,7 @@ export function PriceTag({ tag, index, rank, width, onChange, onReset, scrollGes
       <Image source={banner} style={styles.banner} contentFit="contain" accessibilityLabel="Ave Price Comparison" />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: { padding: 14, gap: 14, borderRadius: 18, borderWidth: 1, borderColor: color.border, backgroundColor: color.card },
@@ -179,6 +187,7 @@ const styles = StyleSheet.create({
   input: { flexShrink: 1, minWidth: 24, padding: 0, color: color.text, fontSize: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
   smallInput: { minWidth: 0, width: 22, fontSize: 16, textAlign: 'center' },
   invisible: { ...StyleSheet.absoluteFillObject, opacity: 0, width: '100%' },
+  arrowGestureSurface: { left: undefined, width: 54 },
   arrows: { paddingHorizontal: 12, color: color.mint, fontSize: 19 },
   result: { paddingHorizontal: 10 },
   resultBest: { backgroundColor: color.mintDark },

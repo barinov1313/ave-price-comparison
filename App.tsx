@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { runOnJS, scrollTo, useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { PriceTag } from './components/price-tag';
 import { compareTags, digits, newTag, type Field, type Tag } from './comparison';
@@ -56,11 +57,45 @@ function Comparison() {
   const [release, setRelease] = useState<Release | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const list = useRef<ScrollView>(null);
+  const list = useAnimatedRef<Animated.ScrollView>();
   const targetIndex = useRef<number | null>(null);
   const nextId = useRef(2);
   const ranks = useMemo(() => compareTags(tags), [tags]);
-  const horizontal = useMemo(() => Gesture.Native(), []);
+  const selectedIndex = useSharedValue(0);
+  const swipeStart = useSharedValue(0);
+  const swiping = useSharedValue(false);
+  const lastIndex = tags.length - 1;
+
+  useEffect(() => {
+    selectedIndex.value = active;
+  }, [active, selectedIndex]);
+
+  const horizontal = useMemo(() => Gesture.Pan().activeOffsetX([-12, 12]).failOffsetY([-16, 16]).maxPointers(1)
+    .onStart(() => {
+      swiping.value = true;
+      swipeStart.value = Math.max(0, Math.min(lastIndex, selectedIndex.value));
+    })
+    .onUpdate(event => {
+      const start = swipeStart.value;
+      const min = Math.max(0, start - 1) * step;
+      const max = Math.min(lastIndex, start + 1) * step;
+      const offset = Math.max(min, Math.min(max, start * step - event.translationX));
+      scrollTo(list, offset, 0, false);
+    })
+    .onEnd((event, success) => {
+      if (!success) return;
+      const direction = Math.abs(event.translationX) >= 12 ? -Math.sign(event.translationX) : 0;
+      const next = Math.max(0, Math.min(lastIndex, swipeStart.value + direction));
+      swiping.value = false;
+      selectedIndex.value = next;
+      scrollTo(list, next * step, 0, true);
+      runOnJS(setActive)(next);
+    })
+    .onFinalize(() => {
+      if (!swiping.value) return;
+      swiping.value = false;
+      scrollTo(list, swipeStart.value * step, 0, true);
+    }), [lastIndex, list, selectedIndex, step, swipeStart, swiping]);
   const vertical = useMemo(() => Gesture.Native(), []);
   const scrollGestures = useMemo(() => [horizontal, vertical], [horizontal, vertical]);
 
@@ -111,7 +146,7 @@ function Comparison() {
       list.current?.scrollTo({ x: index * step, animated: true });
     }, 100);
     return () => clearTimeout(timer);
-  }, [loaded, step, tags.length]);
+  }, [list, loaded, step, tags.length]);
 
   const change = useCallback((id: string, field: Field, value: string) => {
     setTags(current => current.map(tag => tag.id === id && tag[field] !== value ? { ...tag, [field]: value } : tag));
@@ -231,17 +266,12 @@ function Comparison() {
         <GestureDetector gesture={vertical}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <GestureDetector gesture={horizontal}>
-              <ScrollView ref={list} horizontal snapToInterval={step} decelerationRate="fast"
+              <Animated.ScrollView ref={list} horizontal scrollEnabled={false}
                 showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.cards}
-                onScroll={event => {
-                  if (targetIndex.current !== null) return;
-                  const index = Math.round(event.nativeEvent.contentOffset.x / step);
-                  setActive(Math.min(tags.length - 1, Math.max(0, index)));
-                }} scrollEventThrottle={32}>
+                contentContainerStyle={styles.cards}>
                 {tags.map((tag, index) => <PriceTag key={tag.id} tag={tag} index={index} rank={ranks.get(tag.id)}
                   width={cardWidth} onChange={change} onReset={resetTag} scrollGestures={scrollGestures} />)}
-              </ScrollView>
+              </Animated.ScrollView>
             </GestureDetector>
             {tags.length > 1 && <Text style={styles.hint}>{rankDescription}</Text>}
             <Pressable accessibilityRole="button" onPress={() => setUpdateOpen(true)} style={styles.updateLink}>
