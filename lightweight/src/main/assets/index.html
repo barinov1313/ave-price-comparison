@@ -608,6 +608,7 @@
           <label class="settings-row">Второй цвет градиента <input type="color" data-color="edgeEnd" value="#9b84d2"></label>
           <label class="settings-row">Обводка полей и баннера <input type="color" data-color="line" value="#ffffff"></label>
           <label class="settings-row">Обводка активного поля <input type="color" data-color="focus" value="#c6d6ff"></label>
+          <button type="button" id="reset-colors" class="settings-row">Сбросить цвета</button>
         </div>
         <div class="settings-list">
           <button type="button" id="app-updates" class="settings-row">Проверить обновления</button>
@@ -806,6 +807,11 @@
     });
     outlineStyle.addEventListener('change', saveAppearance);
     for (const input of colorFields) input.addEventListener('input', saveAppearance);
+    document.querySelector('#reset-colors').addEventListener('click', () => {
+      for (const input of colorFields) input.value = input.defaultValue;
+      outlineStyle.value = 'default';
+      saveAppearance();
+    });
     openSettings.addEventListener('click', () => {
       calculatorScreen.inert = true;
       settingsScreen.hidden = false;
