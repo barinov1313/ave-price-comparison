@@ -375,7 +375,13 @@
       margin-bottom: 6px;
     }
     .price-heading label { margin-bottom: 0; }
-    .cents-controls { display: flex; gap: 4px; }
+    .price-tag {
+      --field-action-size: 44px;
+      --cents-button-size: max(33px, calc(24px * var(--font-scale)));
+      --cents-gap: 4px;
+      --number-axis-inset: calc(3.5 * var(--cents-button-size) + 3 * var(--cents-gap) - 1px);
+    }
+    .cents-controls { display: flex; gap: var(--cents-gap); margin-inline-start: auto; }
     .field {
       display: flex;
       align-items: center;
@@ -394,11 +400,6 @@
       border-color: var(--focus-line);
       background: var(--pressed);
     }
-    output {
-      padding: 8px 12px;
-      font: 650 calc(38px * var(--number-scale)) / 1.1 var(--font-sans);
-      font-variant-numeric: tabular-nums;
-    }
     input {
       width: 100%;
       min-width: 0;
@@ -408,7 +409,7 @@
       background: transparent;
     }
     .cents-preset, .cents-field {
-      width: max(33px, calc(24px * var(--font-scale)));
+      width: var(--cents-button-size);
       height: max(34px, calc(23px * var(--font-scale)));
       min-height: 34px;
       border: 1px solid var(--line);
@@ -420,34 +421,72 @@
     .cents-preset[aria-pressed="true"] { border-color: var(--focus-line); }
     .cents-field { border-radius: 999px; background: var(--field); cursor: move; }
     .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
-    .price-number {
-      display: flex;
-      flex: 1;
+    .amount-field { position: relative; }
+    .number-display {
+      --number-padding: 0px;
+      --comma-width: .4em;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--comma-width)
+        max(0px, calc(var(--number-axis-inset) - var(--number-padding) - var(--comma-width) / 2));
+      width: 100%;
       min-width: 0;
       align-items: baseline;
-      padding: 0 12px;
+      padding: 8px var(--number-padding);
+      color: var(--ink);
       font: 650 calc(38px * var(--number-scale)) / 1.1 var(--font-sans);
       font-variant-numeric: tabular-nums;
     }
-    .price-number output {
-      min-width: 1ch;
-      padding-inline: 0;
+    .amount-field.editable-field .number-display {
+      --number-padding: var(--field-action-size);
+      opacity: .94;
     }
-    output[data-value] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    output[data-value="weight"] { flex: 1; }
+    .number-units, .weight-number output {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .number-units { text-align: right; }
+    .weight-number {
+      display: block;
+      text-align: center;
+      padding-inline-start: max(var(--number-padding), calc(100% - 2 * var(--number-axis-inset) + var(--number-padding)));
+      padding-inline-end: max(var(--number-padding), calc(2 * var(--number-axis-inset) - 100% + var(--number-padding)));
+    }
+    .weight-number output { display: block; }
     output[data-value]:empty::before { content: '0'; }
-    .price-cents { color: var(--muted); flex-shrink: 0; font-size: 0.78em; }
-    .grip {
+    .number-comma, .number-fraction { color: var(--muted); font-size: .78em; }
+    .number-comma { text-align: center; }
+    .number-fraction { white-space: nowrap; }
+    .field-reset, .grip {
+      position: absolute;
+      inset-block: 0;
       display: grid;
-      flex: 0 0 44px;
-      align-self: stretch;
+      width: var(--field-action-size);
       place-items: center;
       color: var(--muted);
-      font-size: 22px;
-      cursor: move;
     }
-    output { color: var(--ink); overflow-wrap: anywhere; }
-    .muted { border: 1px solid var(--line); background: transparent; font-size: calc(42px * var(--number-scale)); }
+    .field-reset {
+      inset-inline-start: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 11px 0 0 11px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .field-reset::after {
+      position: absolute;
+      inset-block: 10px;
+      inset-inline-end: 0;
+      width: 2px;
+      border-radius: 1px;
+      background: var(--line);
+      pointer-events: none;
+      content: '';
+    }
+    .field-reset:active { background: var(--pressed); }
+    .field-reset:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
+    .grip { inset-inline-end: 0; cursor: move; }
+    .muted { border: 1px solid var(--line); background: transparent; }
     .banner-slot {
       display: grid;
       min-height: 66px;
@@ -490,6 +529,12 @@
 <body>
   <svg width="0" height="0" style="position: absolute" aria-hidden="true">
     <defs>
+      <symbol id="reset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 5v5h-5m5 0a8 8 0 0 0-13.6-3.6L4 9m0 10v-5h5m-5 0a8 8 0 0 0 13.6 3.6L20 15"/>
+      </symbol>
+      <symbol id="plus-minus-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 4v11M6.5 9.5h11M6.5 20h11"/>
+      </symbol>
       <linearGradient id="neutral-marker-edge" x2="100%" y2="100%">
         <stop stop-color="var(--neutral-edge-light)"/>
         <stop offset="100%" stop-color="var(--neutral-edge-warm)"/>
@@ -641,7 +686,9 @@
       <div class="tag-heading">
         <h2 class="tag-title"></h2>
         <span class="tag-rank"></span>
-        <button type="button" class="goo-button reset-tag" aria-label="Очистить этот ценник" title="Очистить этот ценник"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 0 0-13.6-3.6L4 9m0 10v-5h5m-5 0a8 8 0 0 0 13.6 3.6L20 15"/></svg></button>
+        <button type="button" class="goo-button reset-tag" aria-label="Очистить этот ценник" title="Очистить этот ценник">
+          <svg width="22" height="22" aria-hidden="true"><use href="#reset-icon"/></svg>
+        </button>
       </div>
       <div class="row">
         <div class="price-heading">
@@ -655,24 +702,35 @@
             </div>
           </div>
         </div>
-        <div class="field editable-field">
-          <div class="price-number">
-            <output data-value="price" aria-live="off" aria-describedby="drag-hint"></output>
-            <span class="price-cents" aria-hidden="true">,00</span>
+        <div class="field editable-field amount-field">
+          <button type="button" class="field-reset" data-reset="price" aria-label="Очистить цену" title="Очистить цену">
+            <svg width="20" height="20" aria-hidden="true"><use href="#reset-icon"/></svg>
+          </button>
+          <div class="number-display">
+            <output class="number-units" data-value="price" aria-live="off" aria-describedby="drag-hint"></output>
+            <span class="number-comma" aria-hidden="true">,</span>
+            <span class="number-fraction price-cents" aria-hidden="true">00</span>
           </div>
-        <span class="grip" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></span>
+          <span class="grip" aria-hidden="true"><svg width="20" height="20"><use href="#plus-minus-icon"/></svg></span>
         </div>
       </div>
       <div class="row">
         <label data-label="weight">Вес, г</label>
-        <div class="field editable-field">
-          <output data-value="weight" aria-live="off" aria-describedby="drag-hint"></output>
-        <span class="grip" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></span>
+        <div class="field editable-field amount-field">
+          <button type="button" class="field-reset" data-reset="weight" aria-label="Очистить вес" title="Очистить вес">
+            <svg width="20" height="20" aria-hidden="true"><use href="#reset-icon"/></svg>
+          </button>
+          <div class="number-display weight-number">
+            <output data-value="weight" aria-live="off" aria-describedby="drag-hint"></output>
+          </div>
+          <span class="grip" aria-hidden="true"><svg width="20" height="20"><use href="#plus-minus-icon"/></svg></span>
         </div>
       </div>
       <div class="row">
         <div class="label kg-label">Стоимость за кг</div>
-        <output class="field muted">0,00</output>
+        <output class="field muted amount-field">
+          <span class="number-display"><span class="number-units">0</span><span class="number-comma">,</span><span class="number-fraction">00</span></span>
+        </output>
       </div>
     </article>
   </template>
@@ -865,8 +923,10 @@
       const output = element.querySelector('.muted');
       const marker = markerTemplate.content.firstElementChild.cloneNode(true);
       const tag = {
-        element, price, cents, weight, title, output,
+        element, price, cents, weight, title,
         fraction: element.querySelector('.price-cents'),
+        resultUnits: output.querySelector('.number-units'),
+        resultFraction: output.querySelector('.number-fraction'),
         presets: element.querySelectorAll('.cents-preset'),
         rank: element.querySelector('.tag-rank'),
         marker,
@@ -892,6 +952,9 @@
         weight.value = '';
         updateTag(tag);
       });
+      for (const button of element.querySelectorAll('.field-reset')) {
+        button.addEventListener('click', () => resetTagField(tag, button.dataset.reset));
+      }
 
       for (const input of [price, cents, weight]) bindField(tag, input);
       cents.addEventListener('blur', () => {
@@ -910,6 +973,12 @@
       renumberTags();
       updateTag(tag);
       if (activate) showTag(tag);
+    }
+
+    function resetTagField(tag, name) {
+      tag[name].value = '';
+      if (name === 'price') tag.cents.value = '00';
+      updateTag(tag);
     }
 
     function saveTags() {
@@ -959,7 +1028,7 @@
       }
 
       field.addEventListener('pointerdown', (event) => {
-        if (!event.isPrimary || event.button !== 0 || gesture) return;
+        if (!event.isPrimary || event.button !== 0 || gesture || event.target.closest('.field-reset')) return;
         if (!isCents && document.activeElement?.matches('[data-input="cents"]')) document.activeElement.blur();
         suppressClick = false;
         gesture = {
@@ -992,9 +1061,9 @@
     }
 
     function updateTag(tag) {
-      const { price, cents, weight, output } = tag;
+      const { price, cents, weight, resultUnits, resultFraction } = tag;
       const centsText = cents.value.padStart(2, '0');
-      tag.fraction.textContent = ',' + centsText;
+      tag.fraction.textContent = centsText;
       for (const button of tag.presets) {
         button.setAttribute('aria-pressed', String(button.dataset.cents === centsText));
       }
@@ -1005,10 +1074,12 @@
         const costInCents = (amount * 1000n + grams / 2n) / grams;
         const rubles = (costInCents / 100n).toLocaleString('ru-RU');
         const kopecks = String(costInCents % 100n).padStart(2, '0');
-        output.value = rubles + ',' + kopecks;
+        resultUnits.textContent = rubles;
+        resultFraction.textContent = kopecks;
         tag.rate = { amount, grams };
       } else {
-        output.value = '0,00';
+        resultUnits.textContent = '0';
+        resultFraction.textContent = '00';
         tag.rate = null;
       }
       rankTags();
