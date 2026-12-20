@@ -511,6 +511,7 @@
             ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
             : phoneScreen.getBoundingClientRect(),
           verticalDirection: 0,
+          horizontalDirection: 0,
           start: BigInt(input.value || '0'),
           dragging: false,
           onDrag: () => { suppressClick = true; },
@@ -618,14 +619,18 @@
       const { x, y, screen } = gesture;
       const horizontal = event.clientX - x;
       const vertical = y - event.clientY;
-      const horizontalSteps = screen
-        ? screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen)
-        : Math.trunc(horizontal / centsPixelsPerStep);
+      const sideways = Math.abs(horizontal) >= Math.max(10, Math.abs(vertical) * 0.25);
+      let horizontalSteps = 0;
+      if (!screen) horizontalSteps = Math.trunc(horizontal / centsPixelsPerStep);
+      else if (sideways) horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen);
       const verticalSteps = screen
         ? screenSteps(vertical, screen.bottom - y, y - screen.top, hundredsPerHalfScreen)
         : Math.trunc(vertical / centsPixelsPerStep);
       if (screen && !gesture.verticalDirection && verticalSteps !== 0) {
         gesture.verticalDirection = Math.sign(verticalSteps);
+      }
+      if (screen && gesture.start === 0n && !gesture.horizontalDirection && horizontalSteps !== 0) {
+        gesture.horizontalDirection = Math.sign(horizontalSteps);
       }
 
       if (!gesture.dragging) {
@@ -636,8 +641,11 @@
         gesture.field.classList.add('dragging');
       }
       event.preventDefault();
-      const direction = gesture.verticalDirection || 1;
-      adjustValue(gesture.tag, gesture.input, gesture.start, verticalSteps * direction, horizontalSteps);
+      const units = gesture.horizontalDirection
+        ? Math.max(0, horizontalSteps * gesture.horizontalDirection)
+        : horizontalSteps;
+      adjustValue(gesture.tag, gesture.input, gesture.start,
+        verticalSteps * (gesture.verticalDirection || 1), units);
     }
 
     window.addEventListener('pointermove', moveFieldGesture, { passive: false });
@@ -815,7 +823,7 @@
       for (const tag of initial.tags) addTag(tag.price, tag.cents, tag.weight, false);
       showTag(tags[Math.min(tags.length - 1, Math.max(0, initial.active))]);
     } else {
-      addTag('99');
+      addTag();
     }
   </script>
 </body>
