@@ -376,8 +376,9 @@
     }
     .amount-heading label { margin-bottom: 0; }
     .price-tag {
+      container-type: inline-size;
       --field-action-size: 44px;
-      --cents-button-size: max(33px, calc(24px * var(--font-scale)));
+      --cents-button-size: min(max(33px, calc(24px * var(--font-scale))), max(30px, calc((100cqw - 108px) / 3)));
       --cents-gap: 4px;
       --number-axis-inset: calc(3.5 * var(--cents-button-size) + 3 * var(--cents-gap) - 1px);
     }
@@ -419,8 +420,7 @@
     }
     .cents-preset { padding: 0; cursor: pointer; }
     .cents-preset[aria-pressed="true"] { border-color: var(--focus-line); }
-    .cents-field { border-radius: 999px; background: var(--field); cursor: move; }
-    .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
+    .cents-field { display: grid; place-items: center; padding: 0; border-radius: 999px; background: var(--field); cursor: move; }
     .amount-field { position: relative; }
     .number-display {
       --number-padding: 0px;
@@ -677,12 +677,9 @@
     </button>
   </template>
   <template id="fraction-controls-template">
-    <button type="button" class="goo-button cents-preset" data-cents="00" aria-pressed="true">00</button>
-    <button type="button" class="goo-button cents-preset" data-cents="90" aria-pressed="false">90</button>
-    <button type="button" class="goo-button cents-preset" data-cents="99" aria-pressed="false">99</button>
-    <div class="field editable-field cents-field">
-      <input type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" value="00">
-    </div>
+    <button type="button" class="goo-button cents-preset" aria-pressed="false"></button>
+    <button type="button" class="goo-button cents-preset" aria-pressed="false"></button>
+    <button type="button" class="field editable-field cents-field" value="00">00</button>
   </template>
   <template id="tag-template">
     <article class="price-tag">
@@ -922,8 +919,8 @@
       const title = element.querySelector('.tag-title');
       const kgLabel = element.querySelector('.kg-label');
       const output = element.querySelector('.muted');
-      const priceFraction = addFractionControls(element, 'price', initialCents, 'Копейки, своё значение');
-      const weightFraction = addFractionControls(element, 'weight', initialWeightCents, 'Сотые грамма, своё значение');
+      const priceFraction = addFractionControls(element, 'price', initialCents, ['90', '99'], 'Сбросить или изменить копейки');
+      const weightFraction = addFractionControls(element, 'weight', initialWeightCents, ['50', '90'], 'Сбросить или изменить сотые грамма');
       const cents = priceFraction.input;
       const weightCents = weightFraction.input;
       const marker = markerTemplate.content.firstElementChild.cloneNode(true);
@@ -963,12 +960,10 @@
 
       for (const input of [price, cents, weight, weightCents]) bindField(tag, input);
       for (const fraction of tag.fractions) {
-        fraction.input.addEventListener('blur', () => {
-          fraction.input.value = fraction.input.value.padStart(2, '0');
-        });
         for (const button of fraction.presets) {
           button.addEventListener('click', () => {
             fraction.input.value = button.dataset.cents;
+            fraction.input.dataset.custom = 'false';
             updateTag(tag);
           });
         }
@@ -982,16 +977,23 @@
       if (activate) showTag(tag);
     }
 
-    function addFractionControls(element, name, value, label) {
+    function addFractionControls(element, name, value, presetValues, label) {
       const controls = element.querySelector('[data-fraction-controls="' + name + '"]');
       controls.append(fractionControlsTemplate.content.cloneNode(true));
-      const input = controls.querySelector('input');
+      const input = controls.querySelector('.cents-field');
       input.value = value;
+      input.dataset.custom = String(!presetValues.includes(value.padStart(2, '0')));
       input.setAttribute('aria-label', label);
+      input.title = label;
+      const presets = controls.querySelectorAll('.cents-preset');
+      presets.forEach((button, index) => {
+        button.textContent = presetValues[index];
+        button.dataset.cents = presetValues[index];
+      });
       return {
         input,
         display: element.querySelector('[data-fraction="' + name + '"]'),
-        presets: controls.querySelectorAll('.cents-preset'),
+        presets,
       };
     }
 
@@ -1017,42 +1019,20 @@
       const field = input.closest('.editable-field');
       const isCents = input === tag.cents || input === tag.weightCents;
       let suppressClick = false;
-      let replaceCentsOnType = false;
-      function collapseSelection() {
-        const { selectionStart, selectionEnd, selectionDirection } = input;
-        if (selectionStart === selectionEnd) return;
-        const caret = selectionDirection === 'backward' ? selectionStart : selectionEnd;
-        input.setSelectionRange(caret, caret);
-      }
 
       field.addEventListener('contextmenu', event => event.preventDefault());
       field.addEventListener('dragstart', event => event.preventDefault());
       if (isCents) {
-        input.addEventListener('focus', () => { replaceCentsOnType = true; });
-        input.addEventListener('selectionchange', collapseSelection);
-        input.addEventListener('select', collapseSelection);
-        input.addEventListener('input', (event) => {
-          const { value, selectionStart } = input;
-          const replace = replaceCentsOnType && /^[0-9]+$/.test(event.data ?? '');
-          replaceCentsOnType = false;
-          const digits = (replace ? event.data : value.replace(/[^0-9]/g, '')).slice(0, 2);
-          if (value !== digits) {
-            const caret = replace ? digits.length : Math.min(digits.length, value.slice(0, selectionStart).replace(/[^0-9]/g, '').length);
-            input.value = digits;
-            input.setSelectionRange(caret, caret);
-          }
-          updateTag(tag);
-        });
         input.addEventListener('keydown', (event) => {
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
           event.preventDefault();
+          input.dataset.custom = 'true';
           adjustValue(tag, input, BigInt(input.value || '0'), event.key === 'ArrowUp' ? 1 : -1, 0);
         });
       }
 
       field.addEventListener('pointerdown', (event) => {
         if (!event.isPrimary || event.button !== 0 || gesture || event.target.closest('.field-reset')) return;
-        if (!isCents && document.activeElement?.matches('.cents-field input')) document.activeElement.blur();
         suppressClick = false;
         gesture = {
           id: event.pointerId,
@@ -1068,8 +1048,7 @@
           dragging: false,
           onDrag: () => {
             suppressClick = true;
-            replaceCentsOnType = false;
-            if (isCents) collapseSelection();
+            if (isCents) input.dataset.custom = 'true';
           },
         };
       });
@@ -1077,9 +1056,16 @@
         if (event.target === field && gesture?.field === field) finishFieldGesture(event);
       });
       field.addEventListener('click', (event) => {
-        if (!suppressClick || event.detail === 0) return;
-        event.preventDefault();
+        const fromDrag = suppressClick && event.detail !== 0;
         suppressClick = false;
+        if (fromDrag) {
+          event.preventDefault();
+          return;
+        }
+        if (isCents) {
+          input.dataset.custom = 'false';
+          setFieldValue(tag, input, '00');
+        }
       });
     }
 
@@ -1087,6 +1073,7 @@
       const { price, cents, weight, weightCents, resultUnits, resultFraction } = tag;
       for (const fraction of tag.fractions) {
         const digits = fraction.input.value.padStart(2, '0');
+        fraction.input.textContent = fraction.input.dataset.custom === 'true' ? digits : '00';
         fraction.display.textContent = digits;
         for (const button of fraction.presets) {
           button.setAttribute('aria-pressed', String(button.dataset.cents === digits));
