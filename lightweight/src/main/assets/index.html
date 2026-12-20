@@ -592,6 +592,16 @@
           </div>
         </div>
         <div class="settings-list">
+          <label class="settings-row">
+            Чувствительность жестов
+            <select id="gesture-mode">
+              <option value="current">Как сейчас</option>
+              <option value="smooth">Плавный</option>
+              <option value="precise">Точный</option>
+            </select>
+          </label>
+        </div>
+        <div class="settings-list">
           <label class="settings-row">Верхний фон <input type="color" data-color="top" value="#222e57"></label>
           <label class="settings-row">Нижний фон <input type="color" data-color="bottom" value="#0c0f17"></label>
           <label class="settings-row">Выгодный ценник <input type="color" data-color="best" value="#b6e4cc"></label>
@@ -705,9 +715,11 @@
     const hintSizeLabel = document.querySelector('#hint-size-label');
     const systemFont = document.querySelector('#system-font');
     const outlineStyle = document.querySelector('#outline-style');
+    const gestureMode = document.querySelector('#gesture-mode');
     const colorFields = [...settingsScreen.querySelectorAll('input[type="color"]')];
     const appearanceKey = 'ave-appearance-v1';
     const outlineStyles = ['default', 'solid', 'gradient'];
+    const gestureModes = ['current', 'smooth', 'precise'];
     const colorProperties = {
       top: '--header-top', bottom: '--paper', best: '--best', worst: '--worst',
       edge: '--neutral-edge-light', edgeEnd: '--neutral-edge-warm',
@@ -779,6 +791,7 @@
       restoreScale(hintSize, saved?.hintSize);
       useSystemFont = saved?.systemFont === true;
       if (outlineStyles.includes(saved?.outlineStyle)) outlineStyle.value = saved.outlineStyle;
+      if (gestureModes.includes(saved?.gestureMode)) gestureMode.value = saved.gestureMode;
       for (const input of colorFields) {
         const color = saved?.colors?.[input.dataset.color];
         if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) input.value = color;
@@ -793,6 +806,7 @@
           fontSize: Number(fontSize.value), numberSize: Number(numberSize.value),
           hintSize: Number(hintSize.value), systemFont: useSystemFont,
           outlineStyle: outlineStyle.value,
+          gestureMode: gestureMode.value,
           colors: Object.fromEntries(colorFields.map(input => [input.dataset.color, input.value])),
         }));
       } catch {}
@@ -806,6 +820,7 @@
       saveAppearance();
     });
     outlineStyle.addEventListener('change', saveAppearance);
+    gestureMode.addEventListener('change', saveAppearance);
     for (const input of colorFields) input.addEventListener('input', saveAppearance);
     document.querySelector('#reset-colors').addEventListener('click', () => {
       for (const input of colorFields) input.value = input.defaultValue;
@@ -949,6 +964,7 @@
           screen: isCents ? null : app
             ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
             : phoneScreen.getBoundingClientRect(),
+          tuning: !isCents && gestureMode.value !== 'current' ? startGestureTuning(event, gestureMode.value) : null,
           verticalDirection: 0,
           start: BigInt(input.value || '0'),
           dragging: false,
@@ -1057,18 +1073,63 @@
       return Math.sign(delta) * Math.floor(fraction * steps);
     }
 
+    function startGestureTuning(event, mode) {
+      const touch = event.pointerType === 'touch';
+      const smooth = mode === 'smooth';
+      return {
+        smooth,
+        deadZone: touch ? 8 : 3,
+        time: event.timeStamp,
+        horizontal: { previous: 0, samples: [[], []], pixelsPerStep: touch ? (smooth ? 14 : 20) : (smooth ? 10 : 16) },
+        vertical: { previous: 0, samples: [[], []], pixelsPerStep: touch ? (smooth ? 30 : 44) : (smooth ? 24 : 34) },
+      };
+    }
+
+    function tunedAxisSteps(axis, delta, elapsed, tuning, limit, enabled = true) {
+      const speed = Math.abs(delta - axis.previous) / elapsed;
+      axis.previous = delta;
+      const distance = Math.abs(delta);
+      if (!enabled || distance <= tuning.deadZone) return 0;
+      const samples = axis.samples[delta < 0 ? 0 : 1];
+      const origin = { distance: tuning.deadZone, steps: 0 };
+      const furthest = samples.at(-1) ?? origin;
+      let steps;
+      if (distance > furthest.distance) {
+        const fast = tuning.smooth ? Math.max(0, Math.min(1, (speed - 0.3) / 1.1)) : 0;
+        const gain = 1 + 4 * fast * fast;
+        steps = furthest.steps + (distance - furthest.distance) * gain / axis.pixelsPerStep;
+        samples.push({ distance, steps });
+      } else {
+        // Retracing a swipe uses the same steps even if the return movement is slower.
+        const index = samples.findIndex(sample => sample.distance >= distance);
+        const next = samples[index];
+        const previous = samples[index - 1] ?? origin;
+        const fraction = (distance - previous.distance) / (next.distance - previous.distance);
+        steps = previous.steps + fraction * (next.steps - previous.steps);
+      }
+      return Math.sign(delta) * Math.min(limit, Math.floor(steps + 1e-8));
+    }
+
     function moveFieldGesture(event) {
       if (gesture?.id !== event.pointerId) return;
-      const { x, y, screen } = gesture;
+      const { x, y, screen, tuning } = gesture;
       const horizontal = event.clientX - x;
       const vertical = y - event.clientY;
-      const sideways = Math.abs(horizontal) >= Math.max(10, Math.abs(vertical) * 0.25);
+      const sideways = Math.abs(horizontal) >= Math.max(tuning?.deadZone ?? 10, Math.abs(vertical) * 0.25);
       let horizontalSteps = 0;
-      if (!screen) horizontalSteps = Math.trunc(horizontal / centsPixelsPerStep);
-      else if (sideways) horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen);
-      const verticalSteps = screen
-        ? screenSteps(vertical, screen.bottom - y, y - screen.top, hundredsPerHalfScreen)
-        : Math.trunc(vertical / centsPixelsPerStep);
+      let verticalSteps;
+      if (tuning) {
+        const elapsed = Math.max(8, event.timeStamp - tuning.time);
+        tuning.time = event.timeStamp;
+        horizontalSteps = tunedAxisSteps(tuning.horizontal, horizontal, elapsed, tuning, unitsPerHalfScreen, sideways);
+        verticalSteps = tunedAxisSteps(tuning.vertical, vertical, elapsed, tuning, hundredsPerHalfScreen);
+      } else if (screen) {
+        if (sideways) horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen);
+        verticalSteps = screenSteps(vertical, screen.bottom - y, y - screen.top, hundredsPerHalfScreen);
+      } else {
+        horizontalSteps = Math.trunc(horizontal / centsPixelsPerStep);
+        verticalSteps = Math.trunc(vertical / centsPixelsPerStep);
+      }
       if (screen && !gesture.verticalDirection && verticalSteps !== 0) {
         gesture.verticalDirection = Math.sign(verticalSteps);
       }
