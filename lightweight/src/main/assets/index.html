@@ -10,21 +10,30 @@
     :root {
       color-scheme: dark;
       --font-sans: Inter, Arial, sans-serif;
+      --font-scale: 1;
+      --hint-scale: 1;
       --paper: #0c0f17;
       --surface: #181e2e;
       --ink: #f2f5fc;
       --muted: #adb9d2;
       --line: #ffffff24;
+      --focus-line: #c6d6ff;
       --frame-border-width: 2px;
       --field: #ffffff0e;
       --pressed: #ffffff21;
       --accent: #c6d6ff;
       --best: #b6e4cc;
-      --worst: #ffc1c8;
+      --worst: #FF4500;
       --best-border: #77aa97;
-      --worst-border: #FF4500;
       --header-top: #222e57;
+      --header-bottom: #171f3d;
+      --header-halo: #37447b80;
+      --header-label: var(--muted);
+      --neutral-edge-light: #7f9be8;
+      --neutral-edge-cool: #62abbf;
+      --neutral-edge-warm: #9b84d2;
     }
+    :root[data-font="system"] { --font-sans: system-ui, sans-serif; }
     * { box-sizing: border-box; }
     body {
       display: grid;
@@ -35,9 +44,9 @@
       padding: clamp(8px, 3vw, 24px);
       background: #dfe3ed;
       color: var(--ink);
-      font: 16px var(--font-sans);
+      font: calc(16px * var(--font-scale)) var(--font-sans);
     }
-    button, input, output { font: inherit; }
+    button, input, output, select { font: inherit; }
     .phone {
       width: min(100%, 400px);
       padding: 8px;
@@ -47,14 +56,15 @@
       box-shadow: 0 8px 20px #20201e20;
     }
     .phone-screen {
+      position: relative;
       display: flex;
       flex-direction: column;
       min-height: min(740px, calc(100svh - 64px));
       overflow: hidden;
       border-radius: 32px;
       background:
-        radial-gradient(ellipse 96% 58% at 82% 0%, #37447b80, transparent 90%),
-        linear-gradient(164deg, var(--header-top), #171f3d 27%, var(--paper) 69%);
+        radial-gradient(ellipse 96% 58% at 82% 0%, var(--header-halo), transparent 90%),
+        linear-gradient(164deg, var(--header-top), var(--header-bottom) 27%, var(--paper) 69%);
     }
     .status-bar {
       position: relative;
@@ -77,7 +87,7 @@
       flex-direction: column;
       flex: 1;
       min-width: 0;
-      padding: 0 0 12px;
+      padding: 0 0 20px;
     }
     .app-header {
       padding: 8px 0 9px;
@@ -91,6 +101,7 @@
       padding-inline: 17px;
     }
     .toolbar-actions { display: flex; justify-self: end; gap: 4px; }
+    .toolbar-actions:first-child { justify-self: start; }
     .goo-button {
       --button-fill: #dce5ff19;
       --button-pressed: #dce5ff2c;
@@ -128,7 +139,7 @@
       .goo-button:not(.toolbar button):hover:not(:active) { transform: scale(1.06); }
       .goo-button:not(.toolbar button):hover:not(:active)::before { opacity: .48; transform: scale(1); }
     }
-    .toolbar button {
+    .toolbar .goo-button {
       --button-fill: #3a486c;
       --button-pressed: #4a5b84;
       display: grid;
@@ -141,14 +152,113 @@
       color: var(--ink);
       cursor: pointer;
     }
-    .toolbar button svg { width: 24px; height: 24px; }
-    .toolbar button path { vector-effect: non-scaling-stroke; }
+    .toolbar .goo-button svg { width: 24px; height: 24px; }
+    .toolbar .goo-button path { vector-effect: non-scaling-stroke; }
     .cents-preset[aria-pressed="true"] {
       --button-fill: var(--accent);
       --button-pressed: #aec4fa;
       color: #132044;
     }
-    #tag-position { color: var(--muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    #tag-position { color: var(--header-label); font-size: calc(13px * var(--font-scale)); font-weight: 650; font-variant-numeric: tabular-nums; }
+    .settings-screen {
+      position: absolute;
+      z-index: 3;
+      inset: 32px 0 28px;
+      overflow: auto;
+      padding: 8px 17px 20px;
+      background: linear-gradient(160deg, #222e57, #0c0f17 48%);
+    }
+    .android-app .settings-screen { inset: 0; }
+    .settings-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .settings-heading h1 { margin: 0; font-size: calc(23px * var(--font-scale)); }
+    .settings-back {
+      display: grid;
+      flex: 0 0 44px;
+      height: 44px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .settings-list {
+      display: grid;
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .settings-list + .settings-list { margin-top: 16px; }
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 54px;
+      gap: 12px;
+      margin: 0;
+      padding: 12px 14px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font: 600 calc(15px * var(--font-scale)) / 1.3 var(--font-sans);
+      text-align: left;
+      cursor: pointer;
+    }
+    .settings-row + .settings-row { border-top: 1px solid var(--line); }
+    .settings-size { display: grid; grid-template-columns: 1fr auto; }
+    .settings-size output { padding: 0; color: var(--muted); font: inherit; }
+    .settings-size input { grid-column: 1 / -1; margin: 0; padding: 0; }
+    .settings-row input { accent-color: var(--accent); }
+    .settings-switch {
+      display: grid;
+      flex: 0 0 auto;
+      width: 40px;
+      height: 24px;
+      align-items: center;
+      margin: 0;
+      padding: 3px;
+      border: 0;
+      border-radius: 999px;
+      background: #414b65;
+      cursor: pointer;
+    }
+    .settings-switch::before {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--ink);
+      content: '';
+    }
+    .settings-switch[aria-checked="true"] { background: var(--accent); }
+    .settings-switch[aria-checked="true"]::before { justify-self: end; background: #132044; }
+    .settings-row :is(input, button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .settings-row:is(button):active { background: var(--pressed); }
+    .settings-row input[type="color"] {
+      appearance: none;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 36px;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      border-radius: 10px;
+    }
+    .settings-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    .settings-row input[type="color"]::-webkit-color-swatch { border: 0; border-radius: inherit; }
+    .settings-row input[type="color"]::-moz-color-swatch { border: 0; border-radius: inherit; }
+    .settings-row select {
+      max-width: 55%;
+      min-height: 36px;
+      padding: 0 5px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #22293b;
+      color: var(--ink);
+      font: inherit;
+    }
     .tag-rail {
       display: flex;
       gap: 10px;
@@ -164,6 +274,7 @@
     .tag-rail.swiping { cursor: grabbing; user-select: none; }
     .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
     .marker {
+      --marker-edge: url(#neutral-marker-edge);
       display: grid; flex: 0 0 29px; width: 29px; height: 34px; place-items: center;
       padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
       touch-action: manipulation;
@@ -171,15 +282,21 @@
     }
     .marker svg { transition: transform 145ms cubic-bezier(.2, .8, .38, 1.4); }
     .marker:active svg { transform: scale(.75); transition-duration: 65ms; }
-    .marker[aria-current="true"] circle { r: 7.5px; fill: currentColor; stroke: none; }
-    .marker[data-rank="best"] { color: var(--best); }
-    .marker[data-rank="worst"] { color: var(--worst); }
+    .marker circle { stroke: var(--marker-edge); }
+    .marker[aria-current="true"] circle { r: 6.5px; fill: var(--marker-edge); }
+    .marker[data-rank="best"] { --marker-edge: url(#best-marker-edge); }
+    .marker[data-rank="worst"] { --marker-edge: var(--worst); }
+    :root[data-outline="solid"] .marker { --marker-edge: var(--neutral-edge-light); }
+    :root[data-outline="solid"] .marker[data-rank="best"] { --marker-edge: var(--best); }
+    :root[data-outline="solid"] .marker[data-rank="worst"] { --marker-edge: var(--worst); }
+    :root[data-outline="gradient"] .marker[data-rank="worst"] { --marker-edge: url(#worst-marker-edge); }
     .price-tag {
       --card-fill: var(--surface);
-      --edge-light: #7f9be8;
-      --edge-cool: #62abbf;
-      --edge-warm: #9b84d2;
-      --edge-glow: #8ca9ff36;
+      --edge-base: var(--card-fill);
+      --edge-light: var(--neutral-edge-light);
+      --edge-cool: var(--neutral-edge-cool);
+      --edge-warm: var(--neutral-edge-warm);
+      --edge-glow: color-mix(in srgb, var(--edge-light) 22%, transparent);
       flex: 0 0 100%;
       min-width: 0;
       scroll-snap-align: center;
@@ -191,7 +308,7 @@
         radial-gradient(circle at 0 100%, var(--edge-cool), transparent 62%) border-box,
         radial-gradient(circle at 100% 0, var(--edge-warm), transparent 62%) border-box,
         radial-gradient(circle at 100% 100%, var(--edge-light), transparent 58%) border-box,
-        radial-gradient(circle at 0 0, var(--edge-light), var(--card-fill)) border-box;
+        radial-gradient(circle at 0 0, var(--edge-light), var(--edge-base)) border-box;
       background-size: 100% 100%, 180% 160%, 180% 160%, 180% 160%, 180% 160%;
       box-shadow: 0 0 9px var(--edge-glow);
     }
@@ -199,13 +316,25 @@
       --edge-light: var(--best);
       --edge-cool: var(--best-border);
       --edge-warm: #81b88c;
-      --edge-glow: #77aa973d;
     }
     .price-tag[data-rank="worst"] {
-      --edge-light: var(--worst-border);
-      --edge-cool: var(--worst-border);
-      --edge-warm: var(--worst-border);
-      --edge-glow: #FF45003d;
+      --edge-base: var(--worst);
+      --edge-light: var(--worst);
+      --edge-cool: var(--worst);
+      --edge-warm: var(--worst);
+    }
+    :root[data-best-custom="true"] .price-tag[data-rank="best"] {
+      --edge-warm: color-mix(in srgb, var(--best) 80%, white);
+    }
+    :root[data-outline="gradient"] .price-tag[data-rank="worst"] {
+      --edge-warm: color-mix(in srgb, var(--worst) 68%, white);
+      --edge-cool: color-mix(in srgb, var(--worst) 68%, var(--surface));
+      --edge-base: var(--edge-cool);
+    }
+    :root[data-outline="solid"] .price-tag {
+      border-color: var(--edge-light);
+      background: var(--card-fill);
+      animation: none;
     }
     @media (prefers-reduced-motion: no-preference) {
       .price-tag.is-current { animation: card-edge 5s ease-in-out infinite alternate; }
@@ -217,7 +346,7 @@
 
     .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 13px; }
     .reset-tag { display: grid; place-items: center; margin-left: auto; width: 44px; height: 44px; padding: 0; border: 0; color: var(--ink); cursor: pointer; }
-    .tag-title { margin: 0; font-size: 22px; font-weight: 690; letter-spacing: -0.02em; }
+    .tag-title { margin: 0; font-size: calc(22px * var(--font-scale)); font-weight: 690; letter-spacing: -0.02em; }
     .tag-rank {
       position: absolute;
       width: 1px;
@@ -232,7 +361,7 @@
       display: block;
       margin-bottom: 6px;
       color: var(--muted);
-      font-size: 14px;
+      font-size: calc(14px * var(--font-scale));
       font-weight: 650;
       line-height: 1.15;
     }
@@ -261,12 +390,12 @@
     }
     .editable-field { touch-action: none; }
     .field:focus-within, .editable-field.dragging {
-      border-color: var(--accent);
+      border-color: var(--focus-line);
       background: var(--pressed);
     }
     input, output {
       padding: 8px 12px;
-      font: 650 38px/1.1 var(--font-sans);
+      font: 650 calc(38px * var(--font-scale)) / 1.1 var(--font-sans);
       font-variant-numeric: tabular-nums;
     }
     input {
@@ -278,16 +407,16 @@
       background: transparent;
     }
     .cents-preset, .cents-field {
-      width: 33px;
-      height: 34px;
+      width: max(33px, calc(24px * var(--font-scale)));
+      height: max(34px, calc(23px * var(--font-scale)));
       min-height: 34px;
       border: 1px solid var(--line);
       color: var(--ink);
-      font: 650 14px/1 var(--font-sans);
+      font: 650 calc(14px * var(--font-scale)) / 1 var(--font-sans);
       font-variant-numeric: tabular-nums;
     }
     .cents-preset { padding: 0; cursor: pointer; }
-    .cents-preset[aria-pressed="true"] { border-color: var(--accent); }
+    .cents-preset[aria-pressed="true"] { border-color: var(--focus-line); }
     .cents-field { border-radius: 999px; background: var(--field); cursor: move; }
     .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
     .price-number {
@@ -296,7 +425,7 @@
       min-width: 0;
       align-items: baseline;
       padding: 0 12px;
-      font: 650 38px/1.1 var(--font-sans);
+      font: 650 calc(38px * var(--font-scale)) / 1.1 var(--font-sans);
       font-variant-numeric: tabular-nums;
     }
     .price-number output {
@@ -317,23 +446,37 @@
       cursor: move;
     }
     output { color: var(--ink); overflow-wrap: anywhere; }
-    .muted { border: 1px solid var(--line); background: transparent; font-size: 42px; }
+    .muted { border: 1px solid var(--line); background: transparent; font-size: calc(42px * var(--font-scale)); }
     .banner-slot {
       display: grid;
       min-height: 66px;
       place-items: center;
-      margin: auto 17px 0;
+      margin: 18px 17px 0;
       border: var(--frame-border-width) solid var(--line);
       border-radius: 12px;
       overflow: hidden;
       background: #000;
     }
     .instructions { margin: 0 18px; padding-top: 9px; border-top: 1px solid var(--line); }
-    .hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .hint { margin: 0; color: var(--header-label); font-size: calc(12px * var(--hint-scale)); line-height: 1.45; }
     .hint + .hint { margin-top: 3px; }
     #swipe-hint[hidden] { display: block; visibility: hidden; }
     .banner-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
-    .updates-link { margin: 6px 25px; padding: 10px 0; border: 0; color: var(--accent); font: 700 14px var(--font-sans); cursor: pointer; }
+    :root[data-outline="gradient"] :is(.banner-slot, .muted, .cents-preset, .cents-field, .editable-field.dragging, .field:focus-within) {
+      border-color: transparent;
+      background:
+        linear-gradient(var(--detail-fill), var(--detail-fill)) padding-box,
+        linear-gradient(130deg, var(--detail-edge, var(--line)), var(--neutral-edge-warm)) border-box;
+    }
+    :root[data-outline="gradient"] :is(.cents-preset, .cents-field, .field:focus-within, .editable-field.dragging) {
+      --detail-fill: color-mix(in srgb, var(--card-fill) 94%, white);
+    }
+    :root[data-outline="gradient"] :is(.field:focus-within, .editable-field.dragging, .cents-preset[aria-pressed="true"]) {
+      --detail-edge: var(--focus-line);
+    }
+    :root[data-outline="gradient"] .cents-preset[aria-pressed="true"] { --detail-fill: var(--accent); }
+    :root[data-outline="gradient"] .muted { --detail-fill: var(--card-fill); }
+    :root[data-outline="gradient"] .banner-slot { --detail-fill: #000; }
     @media (prefers-reduced-motion: reduce) {
       .goo-button, .goo-button::before, .marker svg { transition: none; transform: none !important; }
     }
@@ -344,6 +487,22 @@
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="neutral-marker-edge" x2="100%" y2="100%">
+        <stop stop-color="var(--neutral-edge-light)"/>
+        <stop offset="100%" stop-color="var(--neutral-edge-warm)"/>
+      </linearGradient>
+      <linearGradient id="best-marker-edge" x2="100%" y2="100%">
+        <stop stop-color="var(--best)"/>
+        <stop offset="100%" stop-color="var(--best-border)"/>
+      </linearGradient>
+      <linearGradient id="worst-marker-edge" x2="100%" y2="100%">
+        <stop stop-color="var(--worst)"/>
+        <stop offset="100%" stop-color="color-mix(in srgb, var(--worst) 68%, white)"/>
+      </linearGradient>
+    </defs>
+  </svg>
   <div class="phone">
     <div class="phone-screen" id="phone-screen">
       <div class="status-bar" aria-hidden="true">
@@ -358,14 +517,22 @@
           </svg>
         </span>
       </div>
-      <main aria-label="Сравнение ценников">
+      <main id="calculator-screen" aria-label="Сравнение ценников">
         <header class="app-header">
           <div class="toolbar">
-            <button type="button" class="goo-button" id="reset-tags" aria-label="Удалить все ценники" title="Удалить все ценники">
-              <svg width="24" height="24" viewBox="-1.5 -1.5 27 27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/>
-              </svg>
-            </button>
+            <div class="toolbar-actions">
+              <button type="button" class="goo-button" id="open-settings" aria-label="Настройки" title="Настройки" aria-haspopup="dialog">
+                <svg width="24" height="24" viewBox="-1.5 -1.5 27 27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+              <button type="button" class="goo-button" id="reset-tags" aria-label="Удалить все ценники" title="Удалить все ценники">
+                <svg width="24" height="24" viewBox="-1.5 -1.5 27 27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/>
+                </svg>
+              </button>
+            </div>
             <span id="tag-position" aria-live="polite">1 / 1</span>
             <div class="toolbar-actions">
               <button type="button" class="goo-button" id="delete-tag" aria-label="Удалить текущий ценник" title="Удалить ценник">
@@ -385,15 +552,61 @@
           <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
           <div class="instructions">
             <p class="hint" id="drag-hint">Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.</p>
-            <p class="hint" id="swipe-hint">Свайп по краю карточки переключает ценник.</p>
+            <p class="hint" id="swipe-hint">Чтобы переключить ценник, свайпните по карточке вне полей и кнопок.</p>
           </div>
         </header>
         <div class="tag-rail" id="tag-rail" tabindex="0" role="region" aria-label="Ценники" aria-describedby="swipe-hint"></div>
-        <button type="button" id="app-updates" class="goo-button updates-link" hidden>Обновления</button>
         <footer class="banner-slot">
           <img id="ave-banner" src="android-app/assets/ave-banner.png" alt="Ave Price Comparison" draggable="false">
         </footer>
       </main>
+      <section id="settings-screen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+        <header class="settings-heading">
+          <button type="button" id="close-settings" class="goo-button settings-back" aria-label="Назад">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 19-7-7 7-7M19 12H5"/>
+            </svg>
+          </button>
+          <h1 id="settings-title">Настройки</h1>
+        </header>
+        <div class="settings-list">
+          <label class="settings-row settings-size">
+            <span>Размер текста</span>
+            <output id="font-size-label" aria-hidden="true">100%</output>
+            <input id="font-size" type="range" min="85" max="200" step="5" value="100" aria-label="Размер текста">
+          </label>
+          <label class="settings-row settings-size">
+            <span>Размер подсказок</span>
+            <output id="hint-size-label" aria-hidden="true">100%</output>
+            <input id="hint-size" type="range" min="85" max="200" step="5" value="100" aria-label="Размер подсказок">
+          </label>
+          <div class="settings-row">
+            <span id="system-font-label">Системный шрифт</span>
+            <button type="button" class="settings-switch" id="system-font" role="switch" aria-checked="false" aria-labelledby="system-font-label"></button>
+          </div>
+        </div>
+        <div class="settings-list">
+          <label class="settings-row">Верхний фон <input type="color" data-color="top" value="#222e57"></label>
+          <label class="settings-row">Нижний фон <input type="color" data-color="bottom" value="#0c0f17"></label>
+          <label class="settings-row">Выгодный ценник <input type="color" data-color="best" value="#b6e4cc"></label>
+          <label class="settings-row">Невыгодный ценник <input type="color" data-color="worst" value="#ff4500"></label>
+          <label class="settings-row">
+            Стиль обводки
+            <select id="outline-style">
+              <option value="default">Исходная</option>
+              <option value="solid">Сплошная</option>
+              <option value="gradient">Градиент</option>
+            </select>
+          </label>
+          <label class="settings-row">Обводка карточек <input type="color" data-color="edge" value="#7f9be8"></label>
+          <label class="settings-row">Второй цвет градиента <input type="color" data-color="edgeEnd" value="#9b84d2"></label>
+          <label class="settings-row">Обводка полей и баннера <input type="color" data-color="line" value="#ffffff"></label>
+          <label class="settings-row">Обводка активного поля <input type="color" data-color="focus" value="#c6d6ff"></label>
+        </div>
+        <div class="settings-list">
+          <button type="button" id="app-updates" class="settings-row">Проверить обновления</button>
+        </div>
+      </section>
       <div class="android-nav" aria-hidden="true">
         <svg width="31%" height="4"><rect width="100%" height="4" rx="2" fill="#d4dbea"/></svg>
       </div>
@@ -402,7 +615,7 @@
   <template id="marker-template">
     <button type="button" class="marker">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="8" cy="8" r="4" fill="none" stroke-width="2"/>
       </svg>
     </button>
   </template>
@@ -471,11 +684,134 @@
     if (app) {
       document.documentElement.classList.add('android-app');
       if (app.banner) document.querySelector('#ave-banner').src = app.banner;
-      const updates = document.querySelector('#app-updates');
-      updates.hidden = false;
-      updates.textContent = 'Обновления · ' + app.version;
-      updates.addEventListener('click', () => window.ReactNativeWebView.postMessage('updates'));
     }
+
+    const calculatorScreen = document.querySelector('#calculator-screen');
+    const settingsScreen = document.querySelector('#settings-screen');
+    const openSettings = document.querySelector('#open-settings');
+    const closeSettings = document.querySelector('#close-settings');
+    const fontSize = document.querySelector('#font-size');
+    const fontSizeLabel = document.querySelector('#font-size-label');
+    const hintSize = document.querySelector('#hint-size');
+    const hintSizeLabel = document.querySelector('#hint-size-label');
+    const systemFont = document.querySelector('#system-font');
+    const outlineStyle = document.querySelector('#outline-style');
+    const colorFields = [...settingsScreen.querySelectorAll('input[type="color"]')];
+    const appearanceKey = 'ave-appearance-v1';
+    const outlineStyles = ['default', 'solid', 'gradient'];
+    const colorProperties = {
+      top: '--header-top', bottom: '--paper', best: '--best', worst: '--worst',
+      edge: '--neutral-edge-light', edgeEnd: '--neutral-edge-warm',
+      line: '--line', focus: '--focus-line',
+    };
+    let displayedChrome;
+    let useSystemFont = false;
+
+    function renderColors() {
+      const root = document.documentElement;
+      const custom = Object.fromEntries(colorFields.map(input => [input.dataset.color, input.value !== input.defaultValue]));
+      for (const input of colorFields) {
+        const key = input.dataset.color;
+        if (custom[key]) root.style.setProperty(colorProperties[key], input.value);
+        else root.style.removeProperty(colorProperties[key]);
+      }
+      const mixes = {
+        '--header-bottom': custom.top ? 'color-mix(in srgb, var(--header-top) 70%, #111722)' : '',
+        '--header-halo': custom.top ? 'color-mix(in srgb, var(--header-top) 66%, white 15%, transparent)' : '',
+        '--neutral-edge-cool': custom.edge || custom.edgeEnd
+          ? 'color-mix(in srgb, var(--neutral-edge-light), var(--neutral-edge-warm))' : '',
+        '--best-border': custom.best ? 'color-mix(in srgb, var(--best) 67%, var(--surface))' : '',
+      };
+      for (const [property, value] of Object.entries(mixes)) {
+        if (value) root.style.setProperty(property, value);
+        else root.style.removeProperty(property);
+      }
+      root.dataset.bestCustom = String(custom.best);
+      root.dataset.outline = outlineStyle.value;
+
+      const [top, bottom] = colorFields;
+      const [red, green, blue] = top.value.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+      if (custom.top && red * .2126 + green * .7152 + blue * .0722 > 165) {
+        root.style.setProperty('--header-label', '#111722');
+      } else {
+        root.style.removeProperty('--header-label');
+      }
+      const chrome = top.value + ',' + bottom.value;
+      if (app && chrome !== displayedChrome) {
+        displayedChrome = chrome;
+        window.ReactNativeWebView.postMessage('colors:' + chrome);
+      }
+    }
+
+    function restoreScale(control, value) {
+      if (Number.isInteger(value) && value >= Number(control.min) && value <= Number(control.max)
+        && (value - Number(control.min)) % Number(control.step) === 0) control.value = value;
+    }
+
+    function renderAppearance() {
+      document.documentElement.style.setProperty('--font-scale', String(Number(fontSize.value) / 100));
+      document.documentElement.style.setProperty('--hint-scale', String(Number(hintSize.value) / 100));
+      document.documentElement.dataset.font = useSystemFont ? 'system' : 'inter';
+      systemFont.setAttribute('aria-checked', String(useSystemFont));
+      fontSizeLabel.value = fontSize.value + '%';
+      fontSize.setAttribute('aria-valuetext', fontSizeLabel.value);
+      hintSizeLabel.value = hintSize.value + '%';
+      hintSize.setAttribute('aria-valuetext', hintSizeLabel.value);
+      renderColors();
+    }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(appearanceKey));
+      restoreScale(fontSize, saved?.fontSize);
+      restoreScale(hintSize, saved?.hintSize);
+      useSystemFont = saved?.systemFont === true;
+      if (outlineStyles.includes(saved?.outlineStyle)) outlineStyle.value = saved.outlineStyle;
+      for (const input of colorFields) {
+        const color = saved?.colors?.[input.dataset.color];
+        if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) input.value = color;
+      }
+    } catch {}
+    renderAppearance();
+
+    function saveAppearance() {
+      renderAppearance();
+      try {
+        localStorage.setItem(appearanceKey, JSON.stringify({
+          fontSize: Number(fontSize.value), hintSize: Number(hintSize.value), systemFont: useSystemFont,
+          outlineStyle: outlineStyle.value,
+          colors: Object.fromEntries(colorFields.map(input => [input.dataset.color, input.value])),
+        }));
+      } catch {}
+    }
+
+    fontSize.addEventListener('input', saveAppearance);
+    hintSize.addEventListener('input', saveAppearance);
+    systemFont.addEventListener('click', () => {
+      useSystemFont = !useSystemFont;
+      saveAppearance();
+    });
+    outlineStyle.addEventListener('change', saveAppearance);
+    for (const input of colorFields) input.addEventListener('input', saveAppearance);
+    openSettings.addEventListener('click', () => {
+      calculatorScreen.inert = true;
+      settingsScreen.hidden = false;
+      closeSettings.focus();
+    });
+    window.closeAveSettings = () => {
+      if (settingsScreen.hidden) return false;
+      settingsScreen.hidden = true;
+      calculatorScreen.inert = false;
+      openSettings.focus();
+      return true;
+    };
+    closeSettings.addEventListener('click', window.closeAveSettings);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && window.closeAveSettings()) event.preventDefault();
+    });
+    document.querySelector('#app-updates').addEventListener('click', () => {
+      if (app) window.ReactNativeWebView.postMessage('updates');
+      else window.location.assign('https://github.com/barinov1313/ave-price-comparison/releases/latest');
+    });
 
     function addTag(initialPrice = '', initialCents = '00', initialWeight = '', activate = true) {
       const element = template.content.firstElementChild.cloneNode(true);
@@ -912,7 +1248,7 @@
       addTag();
     }
   </script>
-<!-- Lucide Plus and X license notices
+<!-- Lucide icon license notices
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors

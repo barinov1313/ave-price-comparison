@@ -26,6 +26,10 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -43,6 +47,8 @@ public final class MainActivity extends Activity {
     private static final int PAPER = Color.rgb(12, 15, 23);
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
+    private FrameLayout root;
+    private View statusBar;
     private WebView web;
     private GitHubUpdates.Release latest;
 
@@ -51,11 +57,11 @@ public final class MainActivity extends Activity {
         preferences = getSharedPreferences("calculator", MODE_PRIVATE);
         migrateExpoState();
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(PAPER);
-        View status = new View(this);
-        status.setBackgroundColor(HEADER);
-        root.addView(status, new FrameLayout.LayoutParams(-1, 0));
+        statusBar = new View(this);
+        statusBar.setBackgroundColor(HEADER);
+        root.addView(statusBar, new FrameLayout.LayoutParams(-1, 0));
         web = new WebView(this);
         web.setBackgroundColor(PAPER);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -76,7 +82,7 @@ public final class MainActivity extends Activity {
             FrameLayout.LayoutParams calculator = (FrameLayout.LayoutParams) web.getLayoutParams();
             calculator.setMargins(left, top, right, bottom);
             web.setLayoutParams(calculator);
-            status.setLayoutParams(new FrameLayout.LayoutParams(-1, top));
+            statusBar.setLayoutParams(new FrameLayout.LayoutParams(-1, top));
             return insets;
         });
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -84,10 +90,12 @@ public final class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         setContentView(root);
+        applyChromeColors(preferences.getInt("theme-top", HEADER), preferences.getInt("theme-bottom", PAPER));
         root.requestApplyInsets();
 
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);
@@ -142,6 +150,18 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private void applyChromeColors(int top, int bottom) {
+        root.setBackgroundColor(bottom);
+        statusBar.setBackgroundColor(top);
+        web.setBackgroundColor(bottom);
+        getWindow().setStatusBarColor(top);
+        getWindow().setNavigationBarColor(bottom);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), root);
+        controller.setAppearanceLightStatusBars(ColorUtils.calculateLuminance(top) > .3);
+        controller.setAppearanceLightNavigationBars(ColorUtils.calculateLuminance(bottom) > .3);
+    }
+
     private void migrateExpoState() {
         if (preferences.contains(STORAGE_KEY)) return;
         File previous = getDatabasePath("RKStorage");
@@ -183,6 +203,13 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void postMessage(String data) {
             if ("updates".equals(data)) {
                 runOnUiThread(MainActivity.this::showUpdates);
+                return;
+            }
+            if (data != null && data.matches("colors:#[0-9a-fA-F]{6},#[0-9a-fA-F]{6}")) {
+                int top = Color.parseColor(data.substring(7, 14));
+                int bottom = Color.parseColor(data.substring(15));
+                preferences.edit().putInt("theme-top", top).putInt("theme-bottom", bottom).apply();
+                runOnUiThread(() -> applyChromeColors(top, bottom));
                 return;
             }
             if (data == null || data.length() > 1024 * 1024) return;
@@ -269,12 +296,20 @@ public final class MainActivity extends Activity {
                 }
             });
         });
+        if (latest == null) dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     }
 
     private void restoreUpdateControls(AlertDialog dialog, EditText repository) {
         repository.setEnabled(true);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(latest == null ? "Проверить" : "Установить");
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("typeof window.closeAveSettings === 'function' && window.closeAveSettings()", closed -> {
+            if (!"true".equals(closed) && !isFinishing()) super.onBackPressed();
+        });
     }
 
     @Override protected void onDestroy() {
