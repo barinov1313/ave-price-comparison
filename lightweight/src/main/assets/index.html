@@ -632,6 +632,7 @@
             <span id="system-font-label">Системный шрифт</span>
             <button type="button" class="settings-switch" id="system-font" role="switch" aria-checked="false" aria-labelledby="system-font-label"></button>
           </div>
+          <button type="button" id="reset-font-sizes" class="settings-row">Сбросить размеры шрифтов</button>
         </div>
         <div class="settings-list">
           <label class="settings-row">
@@ -775,10 +776,15 @@
     const systemFont = document.querySelector('#system-font');
     const outlineStyle = document.querySelector('#outline-style');
     const gestureMode = document.querySelector('#gesture-mode');
+    const dragHint = document.querySelector('#drag-hint');
     const colorFields = [...settingsScreen.querySelectorAll('input[type="color"]')];
     const appearanceKey = 'ave-appearance-v1';
     const outlineStyles = ['default', 'solid', 'gradient'];
-    const gestureModes = ['current', 'smooth', 'precise'];
+    const gestureHints = {
+      current: dragHint.textContent,
+      smooth: 'Плавный режим. Вбок — шаг 100, вверх или вниз — шаг 1. Быстрое движение ускоряет счёт, движение к точке касания уменьшает число.',
+      precise: 'Точный режим. Вбок — шаг 100, вверх или вниз — шаг 1. Длина шага постоянна. Движение к точке касания уменьшает число.',
+    };
     const colorProperties = {
       top: '--header-top', bottom: '--paper', best: '--best', worst: '--worst',
       edge: '--neutral-edge-light', edgeEnd: '--neutral-edge-warm',
@@ -829,6 +835,8 @@
     }
 
     function renderAppearance() {
+      const hint = gestureHints[gestureMode.value];
+      if (dragHint.textContent !== hint) dragHint.textContent = hint;
       document.documentElement.style.setProperty('--font-scale', String(Number(fontSize.value) / 100));
       document.documentElement.style.setProperty('--number-scale', String(Number(numberSize.value) / 100));
       document.documentElement.style.setProperty('--hint-scale', String(Number(hintSize.value) / 100));
@@ -850,7 +858,7 @@
       restoreScale(hintSize, saved?.hintSize);
       useSystemFont = saved?.systemFont === true;
       if (outlineStyles.includes(saved?.outlineStyle)) outlineStyle.value = saved.outlineStyle;
-      if (gestureModes.includes(saved?.gestureMode)) gestureMode.value = saved.gestureMode;
+      if (Object.hasOwn(gestureHints, saved?.gestureMode)) gestureMode.value = saved.gestureMode;
       for (const input of colorFields) {
         const color = saved?.colors?.[input.dataset.color];
         if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) input.value = color;
@@ -876,6 +884,10 @@
     hintSize.addEventListener('input', saveAppearance);
     systemFont.addEventListener('click', () => {
       useSystemFont = !useSystemFont;
+      saveAppearance();
+    });
+    document.querySelector('#reset-font-sizes').addEventListener('click', () => {
+      for (const control of [fontSize, numberSize, hintSize]) control.value = control.defaultValue;
       saveAppearance();
     });
     outlineStyle.addEventListener('change', saveAppearance);
