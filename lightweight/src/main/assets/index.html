@@ -11,6 +11,7 @@
       color-scheme: dark;
       --font-sans: Inter, Arial, sans-serif;
       --font-scale: 1;
+      --number-scale: 1;
       --hint-scale: 1;
       --paper: #0c0f17;
       --surface: #181e2e;
@@ -393,9 +394,9 @@
       border-color: var(--focus-line);
       background: var(--pressed);
     }
-    input, output {
+    output {
       padding: 8px 12px;
-      font: 650 calc(38px * var(--font-scale)) / 1.1 var(--font-sans);
+      font: 650 calc(38px * var(--number-scale)) / 1.1 var(--font-sans);
       font-variant-numeric: tabular-nums;
     }
     input {
@@ -425,7 +426,7 @@
       min-width: 0;
       align-items: baseline;
       padding: 0 12px;
-      font: 650 calc(38px * var(--font-scale)) / 1.1 var(--font-sans);
+      font: 650 calc(38px * var(--number-scale)) / 1.1 var(--font-sans);
       font-variant-numeric: tabular-nums;
     }
     .price-number output {
@@ -446,7 +447,7 @@
       cursor: move;
     }
     output { color: var(--ink); overflow-wrap: anywhere; }
-    .muted { border: 1px solid var(--line); background: transparent; font-size: calc(42px * var(--font-scale)); }
+    .muted { border: 1px solid var(--line); background: transparent; font-size: calc(42px * var(--number-scale)); }
     .banner-slot {
       display: grid;
       min-height: 66px;
@@ -576,6 +577,11 @@
             <input id="font-size" type="range" min="85" max="200" step="5" value="100" aria-label="Размер текста">
           </label>
           <label class="settings-row settings-size">
+            <span>Размер чисел</span>
+            <output id="number-size-label" aria-hidden="true">100%</output>
+            <input id="number-size" type="range" min="85" max="200" step="5" value="100" aria-label="Размер чисел">
+          </label>
+          <label class="settings-row settings-size">
             <span>Размер подсказок</span>
             <output id="hint-size-label" aria-hidden="true">100%</output>
             <input id="hint-size" type="range" min="85" max="200" step="5" value="100" aria-label="Размер подсказок">
@@ -692,6 +698,8 @@
     const closeSettings = document.querySelector('#close-settings');
     const fontSize = document.querySelector('#font-size');
     const fontSizeLabel = document.querySelector('#font-size-label');
+    const numberSize = document.querySelector('#number-size');
+    const numberSizeLabel = document.querySelector('#number-size-label');
     const hintSize = document.querySelector('#hint-size');
     const hintSizeLabel = document.querySelector('#hint-size-label');
     const systemFont = document.querySelector('#system-font');
@@ -750,11 +758,14 @@
 
     function renderAppearance() {
       document.documentElement.style.setProperty('--font-scale', String(Number(fontSize.value) / 100));
+      document.documentElement.style.setProperty('--number-scale', String(Number(numberSize.value) / 100));
       document.documentElement.style.setProperty('--hint-scale', String(Number(hintSize.value) / 100));
       document.documentElement.dataset.font = useSystemFont ? 'system' : 'inter';
       systemFont.setAttribute('aria-checked', String(useSystemFont));
       fontSizeLabel.value = fontSize.value + '%';
       fontSize.setAttribute('aria-valuetext', fontSizeLabel.value);
+      numberSizeLabel.value = numberSize.value + '%';
+      numberSize.setAttribute('aria-valuetext', numberSizeLabel.value);
       hintSizeLabel.value = hintSize.value + '%';
       hintSize.setAttribute('aria-valuetext', hintSizeLabel.value);
       renderColors();
@@ -763,6 +774,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(appearanceKey));
       restoreScale(fontSize, saved?.fontSize);
+      restoreScale(numberSize, saved?.numberSize ?? saved?.fontSize);
       restoreScale(hintSize, saved?.hintSize);
       useSystemFont = saved?.systemFont === true;
       if (outlineStyles.includes(saved?.outlineStyle)) outlineStyle.value = saved.outlineStyle;
@@ -777,7 +789,8 @@
       renderAppearance();
       try {
         localStorage.setItem(appearanceKey, JSON.stringify({
-          fontSize: Number(fontSize.value), hintSize: Number(hintSize.value), systemFont: useSystemFont,
+          fontSize: Number(fontSize.value), numberSize: Number(numberSize.value),
+          hintSize: Number(hintSize.value), systemFont: useSystemFont,
           outlineStyle: outlineStyle.value,
           colors: Object.fromEntries(colorFields.map(input => [input.dataset.color, input.value])),
         }));
@@ -785,6 +798,7 @@
     }
 
     fontSize.addEventListener('input', saveAppearance);
+    numberSize.addEventListener('input', saveAppearance);
     hintSize.addEventListener('input', saveAppearance);
     systemFont.addEventListener('click', () => {
       useSystemFont = !useSystemFont;
