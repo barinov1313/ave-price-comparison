@@ -552,7 +552,7 @@
           </div>
           <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
           <div class="instructions">
-            <p class="hint" id="drag-hint">Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.</p>
+            <p class="hint" id="drag-hint">Тяните цену или вес. Вбок — шаг 100, вверх или вниз — шаг 1. Движение к точке касания уменьшает число.</p>
             <p class="hint" id="swipe-hint">Чтобы переключить ценник, свайпните по карточке вне полей и кнопок.</p>
           </div>
         </header>
@@ -595,7 +595,7 @@
           <label class="settings-row">
             Чувствительность жестов
             <select id="gesture-mode">
-              <option value="current">Как сейчас</option>
+              <option value="current">Базовый</option>
               <option value="smooth">Плавный</option>
               <option value="precise">Точный</option>
             </select>
@@ -689,6 +689,8 @@
     const centsPixelsPerStep = 12;
     const hundredsPerHalfScreen = 20;
     const unitsPerHalfScreen = 99;
+    const basicHorizontalSteps = 25;
+    const basicVerticalSteps = 120;
     let nextTagId = 1;
     let activeTag;
     let gesture;
@@ -720,6 +722,8 @@
     const appearanceKey = 'ave-appearance-v1';
     const outlineStyles = ['default', 'solid', 'gradient'];
     const gestureModes = ['current', 'smooth', 'precise'];
+    const dragHint = document.querySelector('#drag-hint');
+    const basicDragHint = dragHint.textContent;
     const colorProperties = {
       top: '--header-top', bottom: '--paper', best: '--best', worst: '--worst',
       edge: '--neutral-edge-light', edgeEnd: '--neutral-edge-warm',
@@ -770,6 +774,8 @@
     }
 
     function renderAppearance() {
+      dragHint.textContent = gestureMode.value === 'current' ? basicDragHint
+        : 'Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.';
       document.documentElement.style.setProperty('--font-scale', String(Number(fontSize.value) / 100));
       document.documentElement.style.setProperty('--number-scale', String(Number(numberSize.value) / 100));
       document.documentElement.style.setProperty('--hint-scale', String(Number(hintSize.value) / 100));
@@ -1054,7 +1060,10 @@
       if (!isCents && higherDigits === 0n && units < 0n) units = -units;
       const lowerDigits = ((units % place) + place) % place;
       const value = String(higherDigits * place + lowerDigits);
-      const next = isCents ? value.padStart(2, '0') : value;
+      setFieldValue(tag, input, isCents ? value.padStart(2, '0') : value);
+    }
+
+    function setFieldValue(tag, input, next) {
       if (input.value === next) return;
       const direction = BigInt(next) < BigInt(input.value || '0') ? -1 : 1;
       input.value = next;
@@ -1069,8 +1078,7 @@
 
     function screenSteps(delta, negativeRange, positiveRange, steps) {
       const range = delta < 0 ? negativeRange : positiveRange;
-      const fraction = Math.min(1, Math.abs(delta) / Math.max(1, range));
-      return Math.sign(delta) * Math.floor(fraction * steps);
+      return Math.min(steps, Math.floor(Math.abs(delta) * steps / Math.max(1, range)));
     }
 
     function startGestureTuning(event, mode) {
@@ -1115,22 +1123,23 @@
       const { x, y, screen, tuning } = gesture;
       const horizontal = event.clientX - x;
       const vertical = y - event.clientY;
-      const sideways = Math.abs(horizontal) >= Math.max(tuning?.deadZone ?? 10, Math.abs(vertical) * 0.25);
-      let horizontalSteps = 0;
+      const basic = screen && !tuning;
+      let horizontalSteps;
       let verticalSteps;
       if (tuning) {
+        const sideways = Math.abs(horizontal) >= Math.max(tuning.deadZone, Math.abs(vertical) * 0.25);
         const elapsed = Math.max(8, event.timeStamp - tuning.time);
         tuning.time = event.timeStamp;
         horizontalSteps = tunedAxisSteps(tuning.horizontal, horizontal, elapsed, tuning, unitsPerHalfScreen, sideways);
         verticalSteps = tunedAxisSteps(tuning.vertical, vertical, elapsed, tuning, hundredsPerHalfScreen);
-      } else if (screen) {
-        if (sideways) horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen);
-        verticalSteps = screenSteps(vertical, screen.bottom - y, y - screen.top, hundredsPerHalfScreen);
+      } else if (basic) {
+        horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, basicHorizontalSteps);
+        verticalSteps = screenSteps(vertical, screen.bottom - y, y - screen.top, basicVerticalSteps);
       } else {
         horizontalSteps = Math.trunc(horizontal / centsPixelsPerStep);
         verticalSteps = Math.trunc(vertical / centsPixelsPerStep);
       }
-      if (screen && !gesture.verticalDirection && verticalSteps !== 0) {
+      if (tuning && !gesture.verticalDirection && verticalSteps !== 0) {
         gesture.verticalDirection = Math.sign(verticalSteps);
       }
 
@@ -1142,9 +1151,14 @@
         gesture.field.classList.add('dragging');
       }
       event.preventDefault();
-      const units = screen && gesture.start === 0n ? Math.abs(horizontalSteps) : horizontalSteps;
-      adjustValue(gesture.tag, gesture.input, gesture.start,
-        verticalSteps * (gesture.verticalDirection || 1), units);
+      if (basic) {
+        const increase = BigInt(horizontalSteps) * 100n + BigInt(verticalSteps);
+        setFieldValue(gesture.tag, gesture.input, String(gesture.start + increase));
+      } else {
+        const units = tuning && gesture.start === 0n ? Math.abs(horizontalSteps) : horizontalSteps;
+        adjustValue(gesture.tag, gesture.input, gesture.start,
+          verticalSteps * (gesture.verticalDirection || 1), units);
+      }
     }
 
     window.addEventListener('pointermove', moveFieldGesture, { passive: false });
