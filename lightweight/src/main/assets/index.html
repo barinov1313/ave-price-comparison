@@ -746,10 +746,8 @@
     const app = window.__AVE_APP__;
     const tags = [];
     const centsPixelsPerStep = 12;
-    const hundredsPerHalfScreen = 20;
-    const unitsPerHalfScreen = 99;
-    const basicHorizontalSteps = 25;
-    const basicVerticalSteps = 120;
+    const horizontalGestureLimit = 25;
+    const verticalGestureLimit = 120;
     let nextTagId = 1;
     let activeTag;
     let gesture;
@@ -781,8 +779,6 @@
     const appearanceKey = 'ave-appearance-v1';
     const outlineStyles = ['default', 'solid', 'gradient'];
     const gestureModes = ['current', 'smooth', 'precise'];
-    const dragHint = document.querySelector('#drag-hint');
-    const basicDragHint = dragHint.textContent;
     const colorProperties = {
       top: '--header-top', bottom: '--paper', best: '--best', worst: '--worst',
       edge: '--neutral-edge-light', edgeEnd: '--neutral-edge-warm',
@@ -833,8 +829,6 @@
     }
 
     function renderAppearance() {
-      dragHint.textContent = gestureMode.value === 'current' ? basicDragHint
-        : 'Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.';
       document.documentElement.style.setProperty('--font-scale', String(Number(fontSize.value) / 100));
       document.documentElement.style.setProperty('--number-scale', String(Number(numberSize.value) / 100));
       document.documentElement.style.setProperty('--hint-scale', String(Number(hintSize.value) / 100));
@@ -1035,7 +1029,7 @@
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
           event.preventDefault();
           input.dataset.custom = 'true';
-          adjustValue(tag, input, BigInt(input.value || '0'), event.key === 'ArrowUp' ? 1 : -1, 0);
+          adjustFraction(tag, input, BigInt(input.value || '0'), event.key === 'ArrowUp' ? 1 : -1, 0);
         });
       }
 
@@ -1051,7 +1045,6 @@
             ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
             : phoneScreen.getBoundingClientRect(),
           tuning: !isCents && gestureMode.value !== 'current' ? startGestureTuning(event, gestureMode.value) : null,
-          verticalDirection: 0,
           start: BigInt(input.value || '0'),
           dragging: false,
           onDrag: () => {
@@ -1141,17 +1134,12 @@
       }
     }
 
-    function adjustValue(tag, input, start, verticalSteps, horizontalSteps) {
-      const isCents = input === tag.cents || input === tag.weightCents;
-      const place = isCents ? 10n : 100n;
-      let higherDigits = start / place + BigInt(verticalSteps);
-      if (higherDigits < 0n) higherDigits = 0n;
-      if (isCents && higherDigits > 9n) higherDigits = 9n;
-      let units = start % place + BigInt(horizontalSteps);
-      if (!isCents && higherDigits === 0n && units < 0n) units = -units;
-      const lowerDigits = ((units % place) + place) % place;
-      const value = String(higherDigits * place + lowerDigits);
-      setFieldValue(tag, input, isCents ? value.padStart(2, '0') : value);
+    function adjustFraction(tag, input, start, verticalSteps, horizontalSteps) {
+      const higherDigits = Math.max(0, Math.min(9, Number(start / 10n) + verticalSteps));
+      const units = start % 10n + BigInt(horizontalSteps);
+      const lowerDigit = ((units % 10n) + 10n) % 10n;
+      const value = String(BigInt(higherDigits) * 10n + lowerDigit);
+      setFieldValue(tag, input, value.padStart(2, '0'));
     }
 
     function setFieldValue(tag, input, next) {
@@ -1179,16 +1167,16 @@
         smooth,
         deadZone: touch ? 8 : 3,
         time: event.timeStamp,
-        horizontal: { previous: 0, samples: [[], []], pixelsPerStep: touch ? (smooth ? 14 : 20) : (smooth ? 10 : 16) },
-        vertical: { previous: 0, samples: [[], []], pixelsPerStep: touch ? (smooth ? 30 : 44) : (smooth ? 24 : 34) },
+        horizontal: { previous: 0, samples: [[], []], pixelsPerStep: touch ? (smooth ? 30 : 44) : (smooth ? 24 : 34) },
+        vertical: { previous: 0, samples: [[], []], pixelsPerStep: touch ? (smooth ? 14 : 20) : (smooth ? 10 : 16) },
       };
     }
 
-    function tunedAxisSteps(axis, delta, elapsed, tuning, limit, enabled = true) {
+    function tunedAxisSteps(axis, delta, elapsed, tuning, limit) {
       const speed = Math.abs(delta - axis.previous) / elapsed;
       axis.previous = delta;
       const distance = Math.abs(delta);
-      if (!enabled || distance <= tuning.deadZone) return 0;
+      if (distance <= tuning.deadZone) return 0;
       const samples = axis.samples[delta < 0 ? 0 : 1];
       const origin = { distance: tuning.deadZone, steps: 0 };
       const furthest = samples.at(-1) ?? origin;
@@ -1206,7 +1194,7 @@
         const fraction = (distance - previous.distance) / (next.distance - previous.distance);
         steps = previous.steps + fraction * (next.steps - previous.steps);
       }
-      return Math.sign(delta) * Math.min(limit, Math.floor(steps + 1e-8));
+      return Math.min(limit, Math.floor(steps + 1e-8));
     }
 
     function moveFieldGesture(event) {
@@ -1214,24 +1202,19 @@
       const { x, y, screen, tuning } = gesture;
       const horizontal = event.clientX - x;
       const vertical = y - event.clientY;
-      const basic = screen && !tuning;
       let horizontalSteps;
       let verticalSteps;
       if (tuning) {
-        const sideways = Math.abs(horizontal) >= Math.max(tuning.deadZone, Math.abs(vertical) * 0.25);
         const elapsed = Math.max(8, event.timeStamp - tuning.time);
         tuning.time = event.timeStamp;
-        horizontalSteps = tunedAxisSteps(tuning.horizontal, horizontal, elapsed, tuning, unitsPerHalfScreen, sideways);
-        verticalSteps = tunedAxisSteps(tuning.vertical, vertical, elapsed, tuning, hundredsPerHalfScreen);
-      } else if (basic) {
-        horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, basicHorizontalSteps);
-        verticalSteps = screenSteps(vertical, screen.bottom - y, y - screen.top, basicVerticalSteps);
+        horizontalSteps = tunedAxisSteps(tuning.horizontal, horizontal, elapsed, tuning, horizontalGestureLimit);
+        verticalSteps = tunedAxisSteps(tuning.vertical, vertical, elapsed, tuning, verticalGestureLimit);
+      } else if (screen) {
+        horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, horizontalGestureLimit);
+        verticalSteps = screenSteps(vertical, screen.bottom - y, y - screen.top, verticalGestureLimit);
       } else {
         horizontalSteps = Math.trunc(horizontal / centsPixelsPerStep);
         verticalSteps = Math.trunc(vertical / centsPixelsPerStep);
-      }
-      if (tuning && !gesture.verticalDirection && verticalSteps !== 0) {
-        gesture.verticalDirection = Math.sign(verticalSteps);
       }
 
       if (!gesture.dragging) {
@@ -1242,13 +1225,11 @@
         gesture.field.classList.add('dragging');
       }
       event.preventDefault();
-      if (basic) {
+      if (screen) {
         const increase = BigInt(horizontalSteps) * 100n + BigInt(verticalSteps);
         setFieldValue(gesture.tag, gesture.input, String(gesture.start + increase));
       } else {
-        const units = tuning && gesture.start === 0n ? Math.abs(horizontalSteps) : horizontalSteps;
-        adjustValue(gesture.tag, gesture.input, gesture.start,
-          verticalSteps * (gesture.verticalDirection || 1), units);
+        adjustFraction(gesture.tag, gesture.input, gesture.start, verticalSteps, horizontalSteps);
       }
     }
 
