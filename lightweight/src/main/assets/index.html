@@ -90,6 +90,7 @@
       flex: 1;
       min-width: 0;
       padding: 0 0 20px;
+      touch-action: pan-y;
     }
     .app-header {
       padding: 8px 0 9px;
@@ -274,12 +275,11 @@
     .tag-rail::-webkit-scrollbar { display: none; }
     .tag-rail.swiping, .tag-rail.settling { scroll-snap-type: none; }
     .tag-rail.swiping { cursor: grabbing; user-select: none; }
-    .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
+    .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; touch-action: pan-y; }
     .marker {
       --marker-edge: url(#neutral-marker-edge);
       display: grid; flex: 0 0 29px; width: 29px; height: 34px; place-items: center;
       padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
-      touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
     .marker svg { transition: transform 145ms cubic-bezier(.2, .8, .38, 1.4); }
@@ -1271,6 +1271,10 @@
       }
       activeTag = tag;
       tag.marker.setAttribute('aria-current', 'true');
+      const markerBounds = tag.marker.getBoundingClientRect();
+      const markersBounds = markers.getBoundingClientRect();
+      markers.scrollLeft += Math.min(0, markerBounds.left - markersBounds.left) +
+        Math.max(0, markerBounds.right - markersBounds.right);
       tag.element.classList.add('is-current');
       const text = (tags.indexOf(tag) + 1) + ' / ' + tags.length;
       if (position.textContent !== text) position.textContent = text;
@@ -1358,24 +1362,31 @@
       event.preventDefault();
       showTag(neighbor(activeTag, event.key === 'ArrowRight' ? 1 : -1), 'smooth');
     });
+    calculatorScreen.addEventListener('click', (event) => {
+      if (!suppressRailClick || event.detail === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true });
+
     rail.addEventListener('click', (event) => {
-      if (suppressRailClick) return;
       const card = event.target.closest('.price-tag');
       const tag = tags.find(candidate => candidate.element === card);
       if (tag && tag !== activeTag) showTag(tag, 'smooth');
     });
 
-    rail.addEventListener('pointerdown', (event) => {
+    function startRailSwipe(event) {
       suppressRailClick = false;
       if (tags.length < 2 || !event.isPrimary || event.button !== 0 ||
-          event.target.closest('.editable-field, button')) return;
+          event.target.closest('.editable-field, button:not(.marker)')) return;
       if (settleFrame) cancelAnimationFrame(settleFrame);
       settleFrame = undefined;
       railSwipe = {
         id: event.pointerId, x: event.clientX, y: event.clientY, left: rail.scrollLeft,
         tag: nearestTag(), dragging: false,
       };
-    });
+    }
+
+    calculatorScreen.addEventListener('pointerdown', startRailSwipe);
     window.addEventListener('pointermove', (event) => {
       if (railSwipe?.id !== event.pointerId) return;
       const delta = event.clientX - railSwipe.x;
