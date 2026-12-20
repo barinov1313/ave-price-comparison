@@ -594,7 +594,7 @@
           </div>
           <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
           <div class="instructions">
-            <p class="hint" id="drag-hint">Тяните цену или вес. Вбок — шаг 100, вверх или вниз — шаг 1. Движение к точке касания уменьшает число.</p>
+            <p class="hint" id="drag-hint">Тяните цену или вес. Вбок — шаг 100, вверх или вниз — шаг 1. Для уменьшения тапните и сразу потяните.</p>
             <p class="hint" id="fraction-hint">Тяните круглую кнопку «00» для копеек или сотых грамма.</p>
             <p class="hint" id="swipe-hint">Листайте ценники вбок вне полей и кнопок.</p>
           </div>
@@ -752,9 +752,12 @@
     const centsPixelsPerStep = 12;
     const horizontalGestureLimit = 25;
     const verticalGestureLimit = 120;
+    const decreaseTapInterval = 220;
+    const tapSlop = 8;
     let nextTagId = 1;
     let activeTag;
     let gesture;
+    let lastFieldTap;
     let railSwipe;
     let suppressRailClick = false;
     let settleFrame;
@@ -785,8 +788,8 @@
     const outlineStyles = ['default', 'solid', 'gradient'];
     const gestureHints = {
       current: dragHint.textContent,
-      smooth: 'Плавный режим. Вбок — шаг 100, вверх или вниз — шаг 1. Быстрое движение ускоряет счёт, движение к точке касания уменьшает число.',
-      precise: 'Точный режим. Вбок — шаг 100, вверх или вниз — шаг 1. Длина шага постоянна. Движение к точке касания уменьшает число.',
+      smooth: 'Плавный режим. Вбок — шаг 100, вверх или вниз — шаг 1. Быстрое движение ускоряет счёт. Для уменьшения тапните и сразу потяните.',
+      precise: 'Точный режим. Вбок — шаг 100, вверх или вниз — шаг 1. Длина шага постоянна. Для уменьшения тапните и сразу потяните.',
     };
     const colorProperties = {
       top: '--header-top', bottom: '--paper', best: '--best', worst: '--worst',
@@ -1056,6 +1059,9 @@
       field.addEventListener('pointerdown', (event) => {
         if (!event.isPrimary || event.button !== 0 || gesture || event.target.closest('.field-reset')) return;
         suppressClick = false;
+        const decrease = !isCents && lastFieldTap?.field === field &&
+          lastFieldTap.pointerType === event.pointerType && event.timeStamp - lastFieldTap.time <= decreaseTapInterval;
+        lastFieldTap = undefined;
         gesture = {
           id: event.pointerId,
           tag, field, input,
@@ -1066,6 +1072,9 @@
             : phoneScreen.getBoundingClientRect(),
           tuning: !isCents && gestureMode.value !== 'current' ? startGestureTuning(event, gestureMode.value) : null,
           start: BigInt(input.value || '0'),
+          decrease,
+          pressedAt: event.timeStamp,
+          tapCandidate: !isCents,
           dragging: false,
           onDrag: () => {
             suppressClick = true;
@@ -1222,6 +1231,7 @@
       const { x, y, screen, tuning } = gesture;
       const horizontal = event.clientX - x;
       const vertical = y - event.clientY;
+      if (Math.hypot(horizontal, vertical) > tapSlop) gesture.tapCandidate = false;
       let horizontalSteps;
       let verticalSteps;
       if (tuning) {
@@ -1246,8 +1256,9 @@
       }
       event.preventDefault();
       if (screen) {
-        const increase = BigInt(horizontalSteps) * 100n + BigInt(verticalSteps);
-        setFieldValue(gesture.tag, gesture.input, String(gesture.start + increase));
+        const steps = BigInt(horizontalSteps) * 100n + BigInt(verticalSteps);
+        const value = gesture.start + (gesture.decrease ? -steps : steps);
+        setFieldValue(gesture.tag, gesture.input, String(value < 0n ? 0n : value));
       } else {
         adjustFraction(gesture.tag, gesture.input, gesture.start, verticalSteps, horizontalSteps);
       }
@@ -1257,11 +1268,21 @@
 
     function finishFieldGesture(event) {
       if (gesture?.id !== event.pointerId) return;
-      if (event.type === 'pointerup' && gesture.dragging) moveFieldGesture(event);
+      if (event.type === 'pointerup') {
+        if (gesture.dragging) moveFieldGesture(event);
+        else if (gesture.tapCandidate && event.timeStamp - gesture.pressedAt <= 300 &&
+            Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) <= tapSlop) {
+          lastFieldTap = { field: gesture.field, pointerType: event.pointerType, time: event.timeStamp };
+        }
+      }
       gesture.field.classList.remove('dragging');
       gesture = undefined;
     }
 
+    window.addEventListener('pointerdown', (event) => {
+      if (lastFieldTap && (event.target.closest('.editable-field') !== lastFieldTap.field ||
+          event.target.closest('.field-reset'))) lastFieldTap = undefined;
+    }, { capture: true });
     window.addEventListener('pointerup', finishFieldGesture);
     window.addEventListener('pointercancel', finishFieldGesture);
 
