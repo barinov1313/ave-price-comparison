@@ -21,8 +21,8 @@ android {
         applicationId 'com.barinov1313.avepricecomparison'
         minSdk 24
         targetSdk 36
-        versionCode 27
-        versionName '1.0.26'
+        versionCode 28
+        versionName '1.0.27'
     }
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/ave-assets'))
     sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/ave-res'))
