@@ -397,7 +397,7 @@
       -webkit-touch-callout: none;
     }
     .editable-field { touch-action: none; }
-    .field:focus-within, .editable-field.dragging {
+    .editable-field.dragging, .cents-field:focus-visible {
       border-color: var(--focus-line);
       background: var(--pressed);
     }
@@ -497,16 +497,16 @@
     .hint + .hint { margin-top: 3px; }
     #swipe-hint[hidden] { display: block; visibility: hidden; }
     .banner-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
-    :root[data-outline="gradient"] :is(.banner-slot, .muted, .cents-preset, .cents-field, .editable-field.dragging, .field:focus-within) {
+    :root[data-outline="gradient"] :is(.banner-slot, .muted, .cents-preset, .cents-field, .editable-field.dragging) {
       border-color: transparent;
       background:
         linear-gradient(var(--detail-fill), var(--detail-fill)) padding-box,
         linear-gradient(130deg, var(--detail-edge, var(--line)), var(--neutral-edge-warm)) border-box;
     }
-    :root[data-outline="gradient"] :is(.cents-preset, .cents-field, .field:focus-within, .editable-field.dragging) {
+    :root[data-outline="gradient"] :is(.cents-preset, .cents-field, .editable-field.dragging) {
       --detail-fill: color-mix(in srgb, var(--card-fill) 94%, white);
     }
-    :root[data-outline="gradient"] :is(.field:focus-within, .editable-field.dragging, .cents-preset[aria-pressed="true"]) {
+    :root[data-outline="gradient"] :is(.cents-field:focus-visible, .editable-field.dragging, .cents-preset[aria-pressed="true"]) {
       --detail-edge: var(--focus-line);
     }
     :root[data-outline="gradient"] .cents-preset[aria-pressed="true"] { --detail-fill: var(--accent); }
