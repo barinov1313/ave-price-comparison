@@ -140,18 +140,21 @@ function Calculator() {
   }
 
   return (
-    <SafeAreaView style={styles.root}>
-      <StatusBar style="dark" />
-      {document ? (
-        <WebView source={document} originWhitelist={['https://ave.local', 'about:blank']}
-          onShouldStartLoadWithRequest={request => request.url === localOrigin || request.url === 'https://ave.local' || request.url === 'about:blank'}
-          onMessage={pageMessage} allowFileAccess={false} setSupportMultipleWindows={false}
-          mixedContentMode="never" overScrollMode="never" style={styles.root} />
-      ) : (
-        <View style={styles.loading}>
-          <ActivityIndicator color="#24604d" />
-        </View>
-      )}
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SafeAreaView edges={['top']} style={styles.statusArea} />
+      <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.root}>
+        {document ? (
+          <WebView source={document} originWhitelist={['https://ave.local', 'about:blank']}
+            onShouldStartLoadWithRequest={request => request.url === localOrigin || request.url === 'https://ave.local' || request.url === 'about:blank'}
+            onMessage={pageMessage} allowFileAccess={false} setSupportMultipleWindows={false}
+            mixedContentMode="never" overScrollMode="never" style={styles.root} />
+        ) : (
+          <View style={styles.loading}>
+            <ActivityIndicator color="#233557" />
+          </View>
+        )}
+      </SafeAreaView>
       <Modal visible={updateOpen} transparent animationType="none" onRequestClose={() => setUpdateOpen(false)}>
         <SafeAreaView style={styles.modalScrim}>
           <View style={styles.dialog}>
@@ -178,7 +181,7 @@ function Calculator() {
           </View>
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -188,6 +191,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#f4f3ef' },
+  statusArea: { backgroundColor: '#233557' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   modalScrim: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: 22 },
   dialog: { padding: 18, borderRadius: 18, gap: 12, backgroundColor: '#fff' },

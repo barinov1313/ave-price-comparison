@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f3ef">
+  <meta name="theme-color" content="#233557">
   <title>Цена и вес</title>
   <style>
     :root {
@@ -22,6 +22,10 @@
       --worst-border: #b68177;
       --best-result: #eaf3ed;
       --worst-result: #f7ece9;
+      --header-top: #233557;
+      --header-bottom: #101a2e;
+      --header-ink: #f2f6ff;
+      --header-muted: #c4d1e8;
     }
     * { box-sizing: border-box; }
     body {
@@ -57,7 +61,8 @@
       justify-content: space-between;
       align-items: center;
       padding: 12px 19px 8px;
-      color: #242d37;
+      color: var(--header-ink);
+      background: var(--header-top);
       font: 700 12px/1 system-ui, sans-serif;
     }
     .status-bar::after {
@@ -96,7 +101,14 @@
     main {
       flex: 1;
       min-width: 0;
-      padding: 6px 0 12px;
+      padding: 0 0 12px;
+    }
+    .app-header {
+      padding: 8px 0 13px;
+      color: var(--header-ink);
+      background:
+        radial-gradient(ellipse at 78% 12%, #314c835e, transparent 62%),
+        linear-gradient(172deg, var(--header-top), var(--header-bottom));
     }
     .toolbar {
       display: grid;
@@ -114,21 +126,22 @@
       place-items: center;
       padding: 0;
       border: 0;
-      border-radius: 4px;
+      border-radius: 8px;
       background: transparent;
-      color: var(--ink);
+      color: var(--header-ink);
       font: 600 26px/1 system-ui, sans-serif;
       cursor: pointer;
     }
-    .toolbar button:active, .reset-tag:active { background: var(--field); }
-    #add-tag { background: var(--ink); color: #fff; }
-    #add-tag:active { background: #474642; }
-    #tag-position { color: var(--muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .toolbar button:active { background: #ffffff19; }
+    .reset-tag:active { background: var(--field); }
+    #add-tag { background: #e4edff; color: #14213a; }
+    #add-tag:active { background: #bfcef0; }
+    #tag-position { color: var(--header-muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
     .tag-rail {
       display: flex;
       gap: 10px;
       overflow-x: auto;
-      padding: 5px 25px 6px;
+      padding: 10px 25px 6px;
       scroll-snap-type: x mandatory;
       scrollbar-width: none;
       overscroll-behavior-x: contain;
@@ -140,12 +153,12 @@
     .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
     .marker {
       display: grid; flex: 0 0 29px; width: 29px; height: 34px; place-items: center;
-      padding: 0; border: 0; background: none; color: #777e82; cursor: pointer;
+      padding: 0; border: 0; background: none; color: #a4b4d1; cursor: pointer;
     }
     .marker::before { width: 10px; height: 10px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50%; content: ''; }
     .marker[aria-current="true"]::before { width: 15px; height: 15px; background: currentColor; }
-    .marker[data-rank="best"] { color: var(--best); }
-    .marker[data-rank="worst"] { color: var(--worst); }
+    .marker[data-rank="best"] { color: #82c8a4; }
+    .marker[data-rank="worst"] { color: #efa89e; }
     .price-tag {
       flex: 0 0 100%;
       min-width: 0;
@@ -281,8 +294,8 @@
       color: var(--muted);
       text-align: center;
     }
-    .instructions { margin: 0 25px 8px; padding-top: 7px; border-top: 1px solid var(--line); }
-    .hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .instructions { margin: 0 25px; padding-top: 7px; border-top: 1px solid #ffffff36; }
+    .hint { margin: 0; color: var(--header-muted); font-size: 12px; line-height: 1.45; }
     .hint + .hint { margin-top: 3px; }
     .ad-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
     .ad-slot.has-banner { min-height: 66px; padding: 0; background: #000; }
@@ -301,19 +314,21 @@
         <span class="status-icons"><span>4G</span><span class="signal"></span><span class="battery"></span></span>
       </div>
       <main aria-label="Сравнение ценников">
-        <div class="toolbar">
-          <button type="button" id="reset-tags" aria-label="Удалить все ценники" title="Удалить все ценники"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button>
-          <span id="tag-position" aria-live="polite">1 / 1</span>
-          <div class="toolbar-actions">
-            <button type="button" id="delete-tag" aria-label="Удалить текущий ценник" title="Удалить ценник">×</button>
-            <button type="button" id="add-tag" aria-label="Добавить ценник" title="Добавить ценник">+</button>
+        <header class="app-header">
+          <div class="toolbar">
+            <button type="button" id="reset-tags" aria-label="Удалить все ценники" title="Удалить все ценники"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button>
+            <span id="tag-position" aria-live="polite">1 / 1</span>
+            <div class="toolbar-actions">
+              <button type="button" id="delete-tag" aria-label="Удалить текущий ценник" title="Удалить ценник">×</button>
+              <button type="button" id="add-tag" aria-label="Добавить ценник" title="Добавить ценник">+</button>
+            </div>
           </div>
-        </div>
-        <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
-        <div class="instructions">
-          <p class="hint" id="drag-hint">Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.</p>
-          <p class="hint" id="swipe-hint">Свайп по краю карточки переключает ценник.</p>
-        </div>
+          <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
+          <div class="instructions">
+            <p class="hint" id="drag-hint">Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.</p>
+            <p class="hint" id="swipe-hint">Свайп по краю карточки переключает ценник.</p>
+          </div>
+        </header>
         <div class="tag-rail" id="tag-rail" tabindex="0" role="region" aria-label="Ценники" aria-describedby="swipe-hint"></div>
         <button type="button" id="app-updates" class="updates-link" hidden>Обновления</button>
       </main>
