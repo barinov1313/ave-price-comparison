@@ -93,7 +93,7 @@
       touch-action: pan-y;
     }
     .app-header {
-      padding: 8px 0 9px;
+      padding-top: 8px;
     }
     .toolbar {
       display: grid;
@@ -498,7 +498,6 @@
     .instructions { margin: 0 18px; padding-top: 9px; border-top: 1px solid var(--line); }
     .hint { margin: 0; color: var(--header-label); font-size: calc(12px * var(--hint-scale)); line-height: 1.45; }
     .hint + .hint { margin-top: 3px; }
-    #swipe-hint[hidden] { display: block; visibility: hidden; }
     .banner-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
     :root[data-outline="gradient"] :is(.banner-slot, .muted, .cents-preset, .cents-field, .editable-field.dragging) {
       border-color: transparent;
@@ -596,8 +595,8 @@
           <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
           <div class="instructions">
             <p class="hint" id="drag-hint">Тяните цену или вес. Вбок — шаг 100, вверх или вниз — шаг 1. Движение к точке касания уменьшает число.</p>
-            <p class="hint" id="fraction-hint">Потяните «00» для копеек или сотых грамма.</p>
-            <p class="hint" id="swipe-hint">Чтобы переключить ценник, свайпните влево или вправо вне полей и кнопок.</p>
+            <p class="hint" id="fraction-hint">Тяните круглую кнопку «00» для копеек или сотых грамма.</p>
+            <p class="hint" id="swipe-hint">Листайте ценники вбок вне полей и кнопок.</p>
           </div>
         </header>
         <div class="tag-rail" id="tag-rail" tabindex="0" role="region" aria-label="Ценники" aria-describedby="swipe-hint"></div>
@@ -748,7 +747,6 @@
     const position = document.querySelector('#tag-position');
     const markers = document.querySelector('#tag-markers');
     const markerTemplate = document.querySelector('#marker-template');
-    const swipeHint = document.querySelector('#swipe-hint');
     const app = window.__AVE_APP__;
     const tags = [];
     const centsPixelsPerStep = 12;
@@ -1271,7 +1269,6 @@
       tags.forEach((tag, index) => {
         tag.title.textContent = 'Ценник ' + (index + 1);
       });
-      swipeHint.hidden = tags.length < 2;
     }
 
     function setActiveTag(tag) {
