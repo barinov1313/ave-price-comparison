@@ -25,19 +25,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class GitHubUpdates {
-    static final String DEFAULT_REPOSITORY = "barinov1313/ave-price-comparison";
+    private static final String REPOSITORY = "barinov1313/ave-price-comparison";
     private static final String APK_NAME = "ave-price-comparison.apk";
     private static final long MAX_APK_BYTES = 300L * 1024 * 1024;
     private static final Pattern VERSION = Pattern.compile("v?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})");
     private static final Pattern DIGEST = Pattern.compile("sha256:([a-fA-F0-9]{64})");
 
     static final class Release {
-        final String repository, version, checksum;
+        final String version, checksum;
         final URL url;
         final long size;
 
-        Release(String repository, String version, URL url, String checksum, long size) {
-            this.repository = repository;
+        Release(String version, URL url, String checksum, long size) {
             this.version = version;
             this.url = url;
             this.checksum = checksum;
@@ -45,26 +44,14 @@ final class GitHubUpdates {
         }
     }
 
-    static String repositoryName(String input) {
-        String name = input.trim().replaceFirst("(?i)^https://github\\.com/", "")
-            .replaceFirst("/$", "").replaceFirst("\\.git$", "");
-        if (!name.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) return "";
-        for (String part : name.split("/")) {
-            if (part.equals(".") || part.equals("..")) return "";
-        }
-        return name;
-    }
-
-    static Release check(String repository) throws Exception {
-        String name = repositoryName(repository);
-        if (name.isEmpty()) throw new IOException("Введите адрес GitHub в формате владелец/репозиторий.");
-        HttpURLConnection connection = connect(new URL("https://api.github.com/repos/" + name + "/releases/latest"));
+    static Release check() throws Exception {
+        HttpURLConnection connection = connect(new URL("https://api.github.com/repos/" + REPOSITORY + "/releases/latest"));
         connection.setRequestProperty("Accept", "application/vnd.github+json");
         JSONObject data;
         try {
             int status = connection.getResponseCode();
-            if (status == 404) throw new IOException("Публичный репозиторий или релиз пока недоступен.");
-            if (status != 200) throw new IOException("GitHub не ответил на проверку обновлений.");
+            if (status == 404) throw new IOException("Обновления пока недоступны.");
+            if (status != 200) throw new IOException("Не удалось проверить обновления.");
             data = new JSONObject(readText(connection.getInputStream(), 1024 * 1024));
         } finally {
             connection.disconnect();
@@ -80,10 +67,10 @@ final class GitHubUpdates {
                 long size = asset.optLong("size");
                 if (!digest.matches() || size < 1 || size > MAX_APK_BYTES) continue;
                 URL url = new URL(asset.optString("browser_download_url"));
-                String prefix = ("/" + name + "/releases/download/").toLowerCase(Locale.ROOT);
+                String prefix = "/" + REPOSITORY + "/releases/download/";
                 if (secure(url) && url.getHost().equalsIgnoreCase("github.com")
                     && url.getPath().toLowerCase(Locale.ROOT).startsWith(prefix)) {
-                    return new Release(name, version, url, digest.group(1).toLowerCase(Locale.ROOT), size);
+                    return new Release(version, url, digest.group(1).toLowerCase(Locale.ROOT), size);
                 }
             }
         }

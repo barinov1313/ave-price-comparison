@@ -211,6 +211,7 @@
       cursor: pointer;
     }
     .settings-row + .settings-row { border-top: 1px solid var(--line); }
+    #installed-version { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .settings-size { display: grid; grid-template-columns: 1fr auto; }
     .settings-size output { padding: 0; color: var(--muted); font: inherit; }
     .settings-size input { grid-column: 1 / -1; margin: 0; padding: 0; }
@@ -595,6 +596,7 @@
           <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
           <div class="instructions">
             <p class="hint" id="drag-hint">Тяните цену или вес. Вбок — шаг 100, вверх или вниз — шаг 1. Движение к точке касания уменьшает число.</p>
+            <p class="hint" id="fraction-hint">Потяните крайнюю кнопку «00» у цены, чтобы изменить копейки, или у веса, чтобы изменить сотые доли грамма.</p>
             <p class="hint" id="swipe-hint">Чтобы переключить ценник, свайпните влево или вправо вне полей и кнопок.</p>
           </div>
         </header>
@@ -612,6 +614,12 @@
           </button>
           <h1 id="settings-title">Настройки</h1>
         </header>
+        <div class="settings-list">
+          <button type="button" id="app-updates" class="settings-row">
+            <span id="installed-version" hidden></span>
+            <span>Проверить обновления</span>
+          </button>
+        </div>
         <div class="settings-list">
           <label class="settings-row settings-size">
             <span>Размер текста</span>
@@ -662,9 +670,6 @@
           <label class="settings-row">Обводка полей и баннера <input type="color" data-color="line" value="#ffffff"></label>
           <label class="settings-row">Обводка активного поля <input type="color" data-color="focus" value="#c6d6ff"></label>
           <button type="button" id="reset-colors" class="settings-row">Сбросить цвета</button>
-        </div>
-        <div class="settings-list">
-          <button type="button" id="app-updates" class="settings-row">Проверить обновления</button>
         </div>
       </section>
       <div class="android-nav" aria-hidden="true">
@@ -914,6 +919,11 @@
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && window.closeAveSettings()) event.preventDefault();
     });
+    if (app?.version) {
+      const installedVersion = document.querySelector('#installed-version');
+      installedVersion.textContent = app.version;
+      installedVersion.hidden = false;
+    }
     document.querySelector('#app-updates').addEventListener('click', () => {
       if (app) window.ReactNativeWebView.postMessage('updates');
       else window.location.assign('https://github.com/barinov1313/ave-price-comparison/releases/latest');
@@ -927,8 +937,8 @@
       const title = element.querySelector('.tag-title');
       const kgLabel = element.querySelector('.kg-label');
       const output = element.querySelector('.muted');
-      const priceFraction = addFractionControls(element, 'price', initialCents, ['90', '99'], 'Сбросить или изменить копейки');
-      const weightFraction = addFractionControls(element, 'weight', initialWeightCents, ['50', '90'], 'Сбросить или изменить сотые грамма');
+      const priceFraction = addFractionControls(element, 'price', initialCents, ['90', '99'], 'Нажмите, чтобы сбросить копейки. Потяните, чтобы изменить.');
+      const weightFraction = addFractionControls(element, 'weight', initialWeightCents, ['50', '90'], 'Нажмите, чтобы сбросить сотые доли грамма. Потяните, чтобы изменить.');
       const cents = priceFraction.input;
       const weightCents = weightFraction.input;
       const marker = markerTemplate.content.firstElementChild.cloneNode(true);

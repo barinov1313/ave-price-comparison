@@ -12,17 +12,16 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.InputType;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -102,7 +101,21 @@ public final class MainActivity extends Activity {
         settings.setBlockNetworkLoads(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                if (!"Удалить все ценники и начать новое сравнение?".equals(message)) {
+                    return false;
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Удалить все ценники?")
+                    .setMessage("Будет начато новое сравнение.")
+                    .setNegativeButton("Отмена", (dialog, button) -> result.cancel())
+                    .setPositiveButton("Удалить", (dialog, button) -> result.confirm())
+                    .setOnCancelListener(dialog -> result.cancel())
+                    .show();
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return true;
@@ -130,18 +143,6 @@ public final class MainActivity extends Activity {
             message.setText("Не удалось открыть встроенный калькулятор.");
             setContentView(message);
         }
-
-        String repository = preferences.getString("repository", GitHubUpdates.DEFAULT_REPOSITORY);
-        network.execute(() -> {
-            try {
-                GitHubUpdates.Release found = GitHubUpdates.check(repository);
-                runOnUiThread(() -> {
-                    if (repository.equals(preferences.getString("repository", GitHubUpdates.DEFAULT_REPOSITORY))) latest = found;
-                });
-            } catch (Exception ignored) {
-                // Manual checks show any network error in the update dialog.
-            }
-        });
     }
 
     private WebResourceResponse asset(String name, String mime) {
@@ -172,11 +173,7 @@ public final class MainActivity extends Activity {
              Cursor value = database.query("catalystLocalStorage", new String[]{"value"}, "key = ?",
                  new String[]{STORAGE_KEY}, null, null, null)) {
             if (!value.moveToFirst()) return;
-            String old = value.getString(0);
-            String repository = GitHubUpdates.repositoryName(new JSONObject(old).optString("repository"));
-            SharedPreferences.Editor change = preferences.edit().putString(STORAGE_KEY, validatedState(old).toString());
-            if (!repository.isEmpty()) change.putString("repository", repository);
-            change.apply();
+            preferences.edit().putString(STORAGE_KEY, validatedState(value.getString(0)).toString()).apply();
         } catch (SQLiteException | JSONException ignored) {
             // Invalid legacy data leaves the calculator ready to start a new comparison.
         }
@@ -234,6 +231,7 @@ public final class MainActivity extends Activity {
 
     private void showUpdates() {
         if (isFinishing() || isDestroyed()) return;
+        latest = null;
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int spacing = (int) (24 * getResources().getDisplayMetrics().density);
@@ -241,46 +239,32 @@ public final class MainActivity extends Activity {
         TextView version = new TextView(this);
         version.setText("Установлена версия " + BuildConfig.VERSION_NAME);
         content.addView(version);
-        EditText repository = new EditText(this);
-        repository.setText(preferences.getString("repository", GitHubUpdates.DEFAULT_REPOSITORY));
-        repository.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        repository.setSingleLine(true);
-        repository.setHint("владелец/репозиторий");
-        repository.setContentDescription("Репозиторий GitHub");
-        content.addView(repository);
-        content.setFocusableInTouchMode(true);
-        content.requestFocus();
         TextView status = new TextView(this);
-        status.setText(latest == null ? "Проверка через GitHub Releases" : "Доступна версия " + latest.version);
+        status.setVisibility(View.GONE);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         content.addView(status);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Обновления").setView(content)
-            .setNegativeButton("Закрыть", null).setPositiveButton(latest == null ? "Проверить" : "Установить", null).create();
+            .setNegativeButton("Закрыть", null).setPositiveButton("Проверить", null).create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            String name = GitHubUpdates.repositoryName(repository.getText().toString());
-            if (name.isEmpty()) {
-                status.setText("Введите адрес в формате владелец/репозиторий.");
-                return;
-            }
             GitHubUpdates.Release selected = latest;
-            boolean install = selected != null && name.equals(selected.repository);
+            boolean install = selected != null;
             if (install && Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                status.setVisibility(View.VISIBLE);
                 status.setText("Разрешите установку из этого приложения и снова нажмите «Установить».");
                 startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
                 return;
             }
-            preferences.edit().putString("repository", name).apply();
-            repository.setEnabled(false);
             button.setEnabled(false);
-            status.setText(install ? "Загружаем и проверяем APK…" : "Проверяем GitHub…");
+            status.setVisibility(View.VISIBLE);
+            status.setText(install ? "Загружаем обновление…" : "Проверяем обновления…");
             network.execute(() -> {
                 try {
                     if (install) {
                         Intent installer = GitHubUpdates.prepareInstaller(this, selected);
                         runOnUiThread(() -> {
                             if (!dialog.isShowing() || isFinishing()) return;
-                            restoreUpdateControls(dialog, repository);
+                            restoreUpdateControls(dialog);
                             try {
                                 startActivity(installer);
                                 status.setText("Подтвердите обновление в окне Android.");
@@ -289,26 +273,28 @@ public final class MainActivity extends Activity {
                             }
                         });
                     } else {
-                        GitHubUpdates.Release found = GitHubUpdates.check(name);
+                        GitHubUpdates.Release found = GitHubUpdates.check();
                         runOnUiThread(() -> {
+                            if (!dialog.isShowing() || isFinishing()) return;
                             latest = found;
-                            restoreUpdateControls(dialog, repository);
+                            restoreUpdateControls(dialog);
                             status.setText(found == null ? "У вас уже актуальная версия." : "Доступна версия " + found.version);
                         });
                     }
                 } catch (Exception error) {
                     runOnUiThread(() -> {
-                        restoreUpdateControls(dialog, repository);
-                        status.setText(error.getMessage() == null ? "Не удалось выполнить обновление." : error.getMessage());
+                        if (!dialog.isShowing() || isFinishing()) return;
+                        restoreUpdateControls(dialog);
+                        String message = install ? "Не удалось установить обновление." : "Не удалось проверить обновления.";
+                        if (install && error.getMessage() != null) message = error.getMessage();
+                        status.setText(message);
                     });
                 }
             });
         });
-        if (latest == null) dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     }
 
-    private void restoreUpdateControls(AlertDialog dialog, EditText repository) {
-        repository.setEnabled(true);
+    private void restoreUpdateControls(AlertDialog dialog) {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(latest == null ? "Проверить" : "Установить");
     }
