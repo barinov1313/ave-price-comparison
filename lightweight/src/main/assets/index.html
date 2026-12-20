@@ -1102,8 +1102,8 @@
       }
 
       const centigrams = BigInt(weight.value || '0') * 100n + BigInt(weightCents.value || '0');
-      if (centigrams > 0n && price.value !== '') {
-        const amount = BigInt(price.value) * 100n + BigInt(cents.value || '0');
+      const amount = BigInt(price.value || '0') * 100n + BigInt(cents.value || '0');
+      if (centigrams > 0n && (price.value !== '' || amount > 0n)) {
         const costInCents = (amount * 100000n + centigrams / 2n) / centigrams;
         const rubles = (costInCents / 100n).toLocaleString('ru-RU');
         const kopecks = String(costInCents % 100n).padStart(2, '0');
