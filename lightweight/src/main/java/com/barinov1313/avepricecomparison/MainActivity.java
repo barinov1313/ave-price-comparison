@@ -192,11 +192,17 @@ public final class MainActivity extends Activity {
                 tags.put(new JSONObject()
                     .put("price", entry.getString("price").replaceAll("[^0-9]", ""))
                     .put("weight", entry.getString("weight").replaceAll("[^0-9]", ""))
-                    .put("cents", entry.getString("cents").replaceAll("[^0-9]", "").replaceFirst("^([0-9]{2}).*$", "$1")));
+                    .put("cents", fractionDigits(entry.getString("cents")))
+                    .put("weightCents", fractionDigits(entry.optString("weightCents", "00"))));
             }
         }
         return new JSONObject().put("tags", tags)
             .put("active", Math.max(0, Math.min(tags.length() - 1, state.optInt("active"))));
+    }
+
+    private static String fractionDigits(String value) {
+        String digits = value.replaceAll("[^0-9]", "");
+        return digits.substring(0, Math.min(2, digits.length()));
     }
 
     private final class CalculatorBridge {

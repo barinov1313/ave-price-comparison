@@ -366,7 +366,7 @@
       font-weight: 650;
       line-height: 1.15;
     }
-    .price-heading {
+    .amount-heading {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -374,7 +374,7 @@
       gap: 6px 8px;
       margin-bottom: 6px;
     }
-    .price-heading label { margin-bottom: 0; }
+    .amount-heading label { margin-bottom: 0; }
     .price-tag {
       --field-action-size: 44px;
       --cents-button-size: max(33px, calc(24px * var(--font-scale)));
@@ -441,19 +441,12 @@
       opacity: .94;
       pointer-events: none;
     }
-    .number-units, .weight-number output {
+    .number-units {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      text-align: right;
     }
-    .number-units { text-align: right; }
-    .weight-number {
-      display: block;
-      text-align: center;
-      padding-inline-start: max(var(--number-padding), calc(100% - 2 * var(--number-axis-inset) + var(--number-padding)));
-      padding-inline-end: max(var(--number-padding), calc(2 * var(--number-axis-inset) - 100% + var(--number-padding)));
-    }
-    .weight-number output { display: block; }
     output[data-value]:empty::before { content: '0'; }
     .number-comma, .number-fraction { color: var(--muted); font-size: .78em; }
     .number-comma { text-align: center; }
@@ -683,6 +676,14 @@
       </svg>
     </button>
   </template>
+  <template id="fraction-controls-template">
+    <button type="button" class="goo-button cents-preset" data-cents="00" aria-pressed="true">00</button>
+    <button type="button" class="goo-button cents-preset" data-cents="90" aria-pressed="false">90</button>
+    <button type="button" class="goo-button cents-preset" data-cents="99" aria-pressed="false">99</button>
+    <div class="field editable-field cents-field">
+      <input type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" value="00">
+    </div>
+  </template>
   <template id="tag-template">
     <article class="price-tag">
       <div class="tag-heading">
@@ -693,16 +694,9 @@
         </button>
       </div>
       <div class="row">
-        <div class="price-heading">
+        <div class="amount-heading">
           <label data-label="price">Цена</label>
-          <div class="cents-controls" role="group" aria-label="Копейки">
-            <button type="button" class="goo-button cents-preset" data-cents="00" aria-pressed="true">00</button>
-            <button type="button" class="goo-button cents-preset" data-cents="90" aria-pressed="false">90</button>
-            <button type="button" class="goo-button cents-preset" data-cents="99" aria-pressed="false">99</button>
-            <div class="field editable-field cents-field">
-              <input data-input="cents" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" value="00" aria-label="Копейки, своё значение">
-            </div>
-          </div>
+          <div class="cents-controls" data-fraction-controls="price" role="group" aria-label="Копейки"></div>
         </div>
         <div class="field editable-field amount-field">
           <button type="button" class="field-reset" data-reset="price" aria-label="Очистить цену" title="Очистить цену">
@@ -711,19 +705,24 @@
           <div class="number-display">
             <output class="number-units" data-value="price" aria-live="off" aria-describedby="drag-hint"></output>
             <span class="number-comma" aria-hidden="true">,</span>
-            <span class="number-fraction price-cents" aria-hidden="true">00</span>
+            <span class="number-fraction" data-fraction="price" aria-hidden="true">00</span>
           </div>
           <span class="grip" aria-hidden="true"><svg width="20" height="20"><use href="#plus-minus-icon"/></svg></span>
         </div>
       </div>
       <div class="row">
-        <label data-label="weight">Вес, г</label>
+        <div class="amount-heading">
+          <label data-label="weight">Вес, г</label>
+          <div class="cents-controls" data-fraction-controls="weight" role="group" aria-label="Сотые грамма"></div>
+        </div>
         <div class="field editable-field amount-field">
           <button type="button" class="field-reset" data-reset="weight" aria-label="Очистить вес" title="Очистить вес">
             <svg width="20" height="20" aria-hidden="true"><use href="#reset-icon"/></svg>
           </button>
-          <div class="number-display weight-number">
-            <output data-value="weight" aria-live="off" aria-describedby="drag-hint"></output>
+          <div class="number-display">
+            <output class="number-units" data-value="weight" aria-live="off" aria-describedby="drag-hint"></output>
+            <span class="number-comma" aria-hidden="true">,</span>
+            <span class="number-fraction" data-fraction="weight" aria-hidden="true">00</span>
           </div>
           <span class="grip" aria-hidden="true"><svg width="20" height="20"><use href="#plus-minus-icon"/></svg></span>
         </div>
@@ -740,6 +739,7 @@
     const phoneScreen = document.querySelector('#phone-screen');
     const rail = document.querySelector('#tag-rail');
     const template = document.querySelector('#tag-template');
+    const fractionControlsTemplate = document.querySelector('#fraction-controls-template');
     const position = document.querySelector('#tag-position');
     const markers = document.querySelector('#tag-markers');
     const markerTemplate = document.querySelector('#marker-template');
@@ -914,22 +914,24 @@
       else window.location.assign('https://github.com/barinov1313/ave-price-comparison/releases/latest');
     });
 
-    function addTag(initialPrice = '', initialCents = '00', initialWeight = '', activate = true) {
+    function addTag(initialPrice = '', initialCents = '00', initialWeight = '', initialWeightCents = '00', activate = true) {
       const element = template.content.firstElementChild.cloneNode(true);
       const id = 'tag-' + nextTagId++;
       const price = element.querySelector('[data-value="price"]');
-      const cents = element.querySelector('[data-input="cents"]');
       const weight = element.querySelector('[data-value="weight"]');
       const title = element.querySelector('.tag-title');
       const kgLabel = element.querySelector('.kg-label');
       const output = element.querySelector('.muted');
+      const priceFraction = addFractionControls(element, 'price', initialCents, 'Копейки, своё значение');
+      const weightFraction = addFractionControls(element, 'weight', initialWeightCents, 'Сотые грамма, своё значение');
+      const cents = priceFraction.input;
+      const weightCents = weightFraction.input;
       const marker = markerTemplate.content.firstElementChild.cloneNode(true);
       const tag = {
-        element, price, cents, weight, title,
-        fraction: element.querySelector('.price-cents'),
+        element, price, cents, weight, weightCents, title,
+        fractions: [priceFraction, weightFraction],
         resultUnits: output.querySelector('.number-units'),
         resultFraction: output.querySelector('.number-fraction'),
-        presets: element.querySelectorAll('.cents-preset'),
         rank: element.querySelector('.tag-rank'),
         marker,
         rate: null,
@@ -937,36 +939,39 @@
       price.id = id + '-price';
       cents.id = id + '-cents';
       weight.id = id + '-weight';
+      weightCents.id = id + '-weight-cents';
       title.id = id + '-title';
       kgLabel.id = id + '-kg';
       element.setAttribute('aria-labelledby', title.id);
       element.querySelector('[data-label="price"]').htmlFor = price.id;
       element.querySelector('[data-label="weight"]').htmlFor = weight.id;
-      output.setAttribute('for', [price.id, cents.id, weight.id].join(' '));
+      output.setAttribute('for', [price.id, cents.id, weight.id, weightCents.id].join(' '));
       output.setAttribute('aria-labelledby', kgLabel.id);
       price.value = initialPrice;
-      cents.value = initialCents;
       weight.value = initialWeight;
       marker.addEventListener('click', () => showTag(tag, 'smooth'));
       element.querySelector('.reset-tag').addEventListener('click', () => {
         price.value = '';
         cents.value = '00';
         weight.value = '';
+        weightCents.value = '00';
         updateTag(tag);
       });
       for (const button of element.querySelectorAll('.field-reset')) {
         button.addEventListener('click', () => resetTagField(tag, button.dataset.reset));
       }
 
-      for (const input of [price, cents, weight]) bindField(tag, input);
-      cents.addEventListener('blur', () => {
-        cents.value = cents.value.padStart(2, '0');
-      });
-      for (const button of tag.presets) {
-        button.addEventListener('click', () => {
-          cents.value = button.dataset.cents;
-          updateTag(tag);
+      for (const input of [price, cents, weight, weightCents]) bindField(tag, input);
+      for (const fraction of tag.fractions) {
+        fraction.input.addEventListener('blur', () => {
+          fraction.input.value = fraction.input.value.padStart(2, '0');
         });
+        for (const button of fraction.presets) {
+          button.addEventListener('click', () => {
+            fraction.input.value = button.dataset.cents;
+            updateTag(tag);
+          });
+        }
       }
 
       tags.push(tag);
@@ -977,9 +982,23 @@
       if (activate) showTag(tag);
     }
 
+    function addFractionControls(element, name, value, label) {
+      const controls = element.querySelector('[data-fraction-controls="' + name + '"]');
+      controls.append(fractionControlsTemplate.content.cloneNode(true));
+      const input = controls.querySelector('input');
+      input.value = value;
+      input.setAttribute('aria-label', label);
+      return {
+        input,
+        display: element.querySelector('[data-fraction="' + name + '"]'),
+        presets: controls.querySelectorAll('.cents-preset'),
+      };
+    }
+
     function resetTagField(tag, name) {
       tag[name].value = '';
-      if (name === 'price') tag.cents.value = '00';
+      const fraction = name === 'price' ? tag.cents : tag.weightCents;
+      fraction.value = '00';
       updateTag(tag);
     }
 
@@ -987,14 +1006,16 @@
       if (!app) return;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
-        const entries = tags.map(({price, cents, weight}) => ({ price: price.value, cents: cents.value, weight: weight.value }));
+        const entries = tags.map(({price, cents, weight, weightCents}) => ({
+          price: price.value, cents: cents.value, weight: weight.value, weightCents: weightCents.value,
+        }));
         window.ReactNativeWebView.postMessage(JSON.stringify({ tags: entries, active: tags.indexOf(activeTag) }));
       }, 120);
     }
 
     function bindField(tag, input) {
       const field = input.closest('.editable-field');
-      const isCents = input === tag.cents;
+      const isCents = input === tag.cents || input === tag.weightCents;
       let suppressClick = false;
       let replaceCentsOnType = false;
       function collapseSelection() {
@@ -1031,7 +1052,7 @@
 
       field.addEventListener('pointerdown', (event) => {
         if (!event.isPrimary || event.button !== 0 || gesture || event.target.closest('.field-reset')) return;
-        if (!isCents && document.activeElement?.matches('[data-input="cents"]')) document.activeElement.blur();
+        if (!isCents && document.activeElement?.matches('.cents-field input')) document.activeElement.blur();
         suppressClick = false;
         gesture = {
           id: event.pointerId,
@@ -1063,22 +1084,24 @@
     }
 
     function updateTag(tag) {
-      const { price, cents, weight, resultUnits, resultFraction } = tag;
-      const centsText = cents.value.padStart(2, '0');
-      tag.fraction.textContent = centsText;
-      for (const button of tag.presets) {
-        button.setAttribute('aria-pressed', String(button.dataset.cents === centsText));
+      const { price, cents, weight, weightCents, resultUnits, resultFraction } = tag;
+      for (const fraction of tag.fractions) {
+        const digits = fraction.input.value.padStart(2, '0');
+        fraction.display.textContent = digits;
+        for (const button of fraction.presets) {
+          button.setAttribute('aria-pressed', String(button.dataset.cents === digits));
+        }
       }
 
-      const grams = BigInt(weight.value || '0');
-      if (grams > 0n && price.value !== '') {
+      const centigrams = BigInt(weight.value || '0') * 100n + BigInt(weightCents.value || '0');
+      if (centigrams > 0n && price.value !== '') {
         const amount = BigInt(price.value) * 100n + BigInt(cents.value || '0');
-        const costInCents = (amount * 1000n + grams / 2n) / grams;
+        const costInCents = (amount * 100000n + centigrams / 2n) / centigrams;
         const rubles = (costInCents / 100n).toLocaleString('ru-RU');
         const kopecks = String(costInCents % 100n).padStart(2, '0');
         resultUnits.textContent = rubles;
         resultFraction.textContent = kopecks;
-        tag.rate = { amount, grams };
+        tag.rate = { amount, centigrams };
       } else {
         resultUnits.textContent = '0';
         resultFraction.textContent = '00';
@@ -1089,7 +1112,7 @@
     }
 
     function compareRates(left, right) {
-      return left.amount * right.grams - right.amount * left.grams;
+      return left.amount * right.centigrams - right.amount * left.centigrams;
     }
 
     function rankTags() {
@@ -1124,7 +1147,7 @@
     }
 
     function adjustValue(tag, input, start, verticalSteps, horizontalSteps) {
-      const isCents = input === tag.cents;
+      const isCents = input === tag.cents || input === tag.weightCents;
       const place = isCents ? 10n : 100n;
       let higherDigits = start / place + BigInt(verticalSteps);
       if (higherDigits < 0n) higherDigits = 0n;
@@ -1410,7 +1433,7 @@
     });
     const initial = app?.saved;
     if (initial?.tags?.length) {
-      for (const tag of initial.tags) addTag(tag.price, tag.cents, tag.weight, false);
+      for (const tag of initial.tags) addTag(tag.price, tag.cents, tag.weight, tag.weightCents, false);
       showTag(tags[Math.min(tags.length - 1, Math.max(0, initial.active))]);
     } else {
       addTag();
