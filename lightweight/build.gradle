@@ -1,0 +1,55 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.11.0' }
+}
+apply plugin: 'com.android.application'
+
+def releaseAssets = tasks.register('copyBanner', Copy) {
+    from('../assets/ave-banner.png')
+    into(layout.buildDirectory.dir('generated/ave-assets'))
+}
+def launcherIcon = tasks.register('copyLauncherIcon', Copy) {
+    from('../assets/ave-icon.png')
+    into(layout.buildDirectory.dir('generated/ave-res/drawable-nodpi'))
+    rename { 'ave_icon.png' }
+}
+
+android {
+    namespace 'com.barinov1313.avepricecomparison'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.barinov1313.avepricecomparison'
+        minSdk 24
+        targetSdk 36
+        versionCode 12
+        versionName '1.0.11'
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/ave-assets'))
+    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/ave-res'))
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            def keyFile = System.getenv('AVE_KEYSTORE_FILE')
+            if (keyFile) {
+                storeFile file(keyFile)
+                storePassword System.getenv('AVE_SIGNING_PASSWORD')
+                keyAlias 'ave-price'
+                keyPassword System.getenv('AVE_SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+}
+
+tasks.named('preBuild') { dependsOn(releaseAssets, launcherIcon) }
+
+dependencies {
+    implementation 'androidx.core:core:1.16.0'
+}

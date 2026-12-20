@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#222e57">
+  <title>Цена и вес</title>
+  <link rel="stylesheet" href="fonts/inter.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-sans: Inter, Arial, sans-serif;
+      --paper: #0c0f17;
+      --surface: #181e2e;
+      --ink: #f2f5fc;
+      --muted: #adb9d2;
+      --line: #ffffff24;
+      --frame-border-width: 2px;
+      --field: #ffffff0e;
+      --pressed: #ffffff21;
+      --accent: #c6d6ff;
+      --best: #b6e4cc;
+      --worst: #ffc1c8;
+      --best-border: #77aa97;
+      --worst-border: #FF4500;
+      --header-top: #222e57;
+    }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      justify-items: center;
+      align-items: center;
+      margin: 0;
+      min-height: 100svh;
+      padding: clamp(8px, 3vw, 24px);
+      background: #dfe3ed;
+      color: var(--ink);
+      font: 16px var(--font-sans);
+    }
+    button, input, output { font: inherit; }
+    .phone {
+      width: min(100%, 400px);
+      padding: 8px;
+      border: 1px solid #49515c;
+      border-radius: 40px;
+      background: #18212b;
+      box-shadow: 0 8px 20px #20201e20;
+    }
+    .phone-screen {
+      display: flex;
+      flex-direction: column;
+      min-height: min(740px, calc(100svh - 64px));
+      overflow: hidden;
+      border-radius: 32px;
+      background:
+        radial-gradient(ellipse 96% 58% at 82% 0%, #37447b80, transparent 90%),
+        linear-gradient(164deg, var(--header-top), #171f3d 27%, var(--paper) 69%);
+    }
+    .status-bar {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 19px 8px;
+      color: var(--ink);
+      font: 700 12px/1 var(--font-sans);
+    }
+    .status-camera {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .status-icons { display: flex; align-items: center; gap: 5px; }
+    .android-nav { display: grid; place-items: center; min-height: 28px; }
+    main {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+      padding: 0 0 12px;
+    }
+    .app-header {
+      padding: 8px 0 9px;
+    }
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      padding-inline: 17px;
+    }
+    .toolbar-actions { display: flex; justify-self: end; gap: 4px; }
+    .goo-button {
+      --button-fill: #dce5ff19;
+      --button-pressed: #dce5ff2c;
+      --button-halo: #a7bcff64;
+      position: relative;
+      isolation: isolate;
+      border-radius: 999px;
+      background: var(--button-fill);
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: transform 145ms cubic-bezier(.2, .8, .38, 1.4);
+    }
+    .goo-button::before {
+      position: absolute;
+      z-index: -1;
+      inset: -5px;
+      border-radius: inherit;
+      background: radial-gradient(ellipse, var(--button-halo) 42%, transparent 73%);
+      opacity: 0;
+      transform: scale(.62);
+      transition: transform 145ms ease-out, opacity 145ms ease-out;
+      pointer-events: none;
+      content: '';
+    }
+    .goo-button:active {
+      background: var(--button-pressed);
+      transform: scale(.92);
+      transition-duration: 65ms;
+    }
+    .goo-button:active::before { opacity: 1; transform: scale(1.13); transition-duration: 80ms; }
+    .goo-button:focus-visible, .marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    @media (hover: hover) and (pointer: fine) {
+      .goo-button:hover:not(:active) { background: var(--button-pressed); }
+      .goo-button:not(.toolbar button):hover:not(:active) { transform: scale(1.06); }
+      .goo-button:not(.toolbar button):hover:not(:active)::before { opacity: .48; transform: scale(1); }
+    }
+    .toolbar button {
+      --button-fill: #3a486c;
+      --button-pressed: #4a5b84;
+      display: grid;
+      flex: 0 0 44px;
+      inline-size: 44px;
+      height: 44px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .toolbar button svg { width: 24px; height: 24px; }
+    .toolbar button path { vector-effect: non-scaling-stroke; }
+    .cents-preset[aria-pressed="true"] {
+      --button-fill: var(--accent);
+      --button-pressed: #aec4fa;
+      color: #132044;
+    }
+    #tag-position { color: var(--muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .tag-rail {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 10px 17px 6px;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+      touch-action: pan-y;
+    }
+    .tag-rail::-webkit-scrollbar { display: none; }
+    .tag-rail.swiping, .tag-rail.settling { scroll-snap-type: none; }
+    .tag-rail.swiping { cursor: grabbing; user-select: none; }
+    .markers { display: flex; width: max-content; max-width: 100%; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
+    .marker {
+      display: grid; flex: 0 0 29px; width: 29px; height: 34px; place-items: center;
+      padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .marker svg { transition: transform 145ms cubic-bezier(.2, .8, .38, 1.4); }
+    .marker:active svg { transform: scale(.75); transition-duration: 65ms; }
+    .marker[aria-current="true"] circle { r: 7.5px; fill: currentColor; stroke: none; }
+    .marker[data-rank="best"] { color: var(--best); }
+    .marker[data-rank="worst"] { color: var(--worst); }
+    .price-tag {
+      --card-fill: var(--surface);
+      --edge-light: #7f9be8;
+      --edge-cool: #62abbf;
+      --edge-warm: #9b84d2;
+      --edge-glow: #8ca9ff36;
+      flex: 0 0 100%;
+      min-width: 0;
+      scroll-snap-align: center;
+      padding: 12px 16px 16px;
+      border: var(--frame-border-width) solid transparent;
+      border-radius: 20px;
+      background:
+        linear-gradient(var(--card-fill), var(--card-fill)) padding-box,
+        radial-gradient(circle at 0 100%, var(--edge-cool), transparent 62%) border-box,
+        radial-gradient(circle at 100% 0, var(--edge-warm), transparent 62%) border-box,
+        radial-gradient(circle at 100% 100%, var(--edge-light), transparent 58%) border-box,
+        radial-gradient(circle at 0 0, var(--edge-light), var(--card-fill)) border-box;
+      background-size: 100% 100%, 180% 160%, 180% 160%, 180% 160%, 180% 160%;
+      box-shadow: 0 0 9px var(--edge-glow);
+    }
+    .price-tag[data-rank="best"] {
+      --edge-light: var(--best);
+      --edge-cool: var(--best-border);
+      --edge-warm: #81b88c;
+      --edge-glow: #77aa973d;
+    }
+    .price-tag[data-rank="worst"] {
+      --edge-light: var(--worst-border);
+      --edge-cool: var(--worst-border);
+      --edge-warm: var(--worst-border);
+      --edge-glow: #FF45003d;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .price-tag.is-current { animation: card-edge 5s ease-in-out infinite alternate; }
+    }
+    @keyframes card-edge {
+      from { background-position: center, left center, left center, left center, left center; }
+      to { background-position: center, right center, right center, right center, right center; }
+    }
+
+    .tag-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 13px; }
+    .reset-tag { display: grid; place-items: center; margin-left: auto; width: 44px; height: 44px; padding: 0; border: 0; color: var(--ink); cursor: pointer; }
+    .tag-title { margin: 0; font-size: 22px; font-weight: 690; letter-spacing: -0.02em; }
+    .tag-rank {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .row + .row { margin-top: 16px; }
+    label, .label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.15;
+    }
+    .price-heading {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 8px;
+      margin-bottom: 6px;
+    }
+    .price-heading label { margin-bottom: 0; }
+    .cents-controls { display: flex; gap: 4px; }
+    .field {
+      display: flex;
+      align-items: center;
+      min-height: 59px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--field);
+    }
+    .phone-screen, .editable-field input {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .editable-field { touch-action: none; }
+    .field:focus-within, .editable-field.dragging {
+      border-color: var(--accent);
+      background: var(--pressed);
+    }
+    input, output {
+      padding: 8px 12px;
+      font: 650 38px/1.1 var(--font-sans);
+      font-variant-numeric: tabular-nums;
+    }
+    input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      color: inherit;
+      background: transparent;
+    }
+    .cents-preset, .cents-field {
+      width: 33px;
+      height: 34px;
+      min-height: 34px;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font: 650 14px/1 var(--font-sans);
+      font-variant-numeric: tabular-nums;
+    }
+    .cents-preset { padding: 0; cursor: pointer; }
+    .cents-preset[aria-pressed="true"] { border-color: var(--accent); }
+    .cents-field { border-radius: 999px; background: var(--field); cursor: move; }
+    .cents-field input { padding: 4px 2px; text-align: center; font: inherit; }
+    .price-number {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      align-items: baseline;
+      padding: 0 12px;
+      font: 650 38px/1.1 var(--font-sans);
+      font-variant-numeric: tabular-nums;
+    }
+    .price-number output {
+      min-width: 1ch;
+      padding-inline: 0;
+    }
+    output[data-value] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    output[data-value="weight"] { flex: 1; }
+    output[data-value]:empty::before { content: '0'; }
+    .price-cents { color: var(--muted); flex-shrink: 0; font-size: 0.78em; }
+    .grip {
+      display: grid;
+      flex: 0 0 44px;
+      align-self: stretch;
+      place-items: center;
+      color: var(--muted);
+      font-size: 22px;
+      cursor: move;
+    }
+    output { color: var(--ink); overflow-wrap: anywhere; }
+    .muted { border: 1px solid var(--line); background: transparent; font-size: 42px; }
+    .banner-slot {
+      display: grid;
+      min-height: 66px;
+      place-items: center;
+      margin: auto 17px 0;
+      border: var(--frame-border-width) solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+    }
+    .instructions { margin: 0 18px; padding-top: 9px; border-top: 1px solid var(--line); }
+    .hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .hint + .hint { margin-top: 3px; }
+    #swipe-hint[hidden] { display: block; visibility: hidden; }
+    .banner-slot img { display: block; width: 100%; max-height: 76px; object-fit: contain; }
+    .updates-link { margin: 6px 25px; padding: 10px 0; border: 0; color: var(--accent); font: 700 14px var(--font-sans); cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) {
+      .goo-button, .goo-button::before, .marker svg { transition: none; transform: none !important; }
+    }
+    .android-app body { display: block; min-height: 100%; padding: 0; background: var(--paper); }
+    .android-app .phone { width: 100%; border: 0; border-radius: 0; padding: 0; background: var(--paper); box-shadow: none; }
+    .android-app .phone-screen { min-height: 100vh; border-radius: 0; }
+    .android-app .status-bar, .android-app .android-nav { display: none; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="phone-screen" id="phone-screen">
+      <div class="status-bar" aria-hidden="true">
+        <span>09:41</span>
+        <svg class="status-camera" width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#151c24"/></svg>
+        <span class="status-icons">
+          <span>4G</span>
+          <svg width="10" height="9" viewBox="0 0 10 9"><path d="M0 9 10 0v9Z" fill="currentColor"/></svg>
+          <svg width="16" height="8" viewBox="0 0 16 8">
+            <rect x=".5" y=".5" width="15" height="7" rx="1.5" fill="none" stroke="currentColor"/>
+            <rect x="2" y="2" width="9.6" height="4" fill="currentColor"/>
+          </svg>
+        </span>
+      </div>
+      <main aria-label="Сравнение ценников">
+        <header class="app-header">
+          <div class="toolbar">
+            <button type="button" class="goo-button" id="reset-tags" aria-label="Удалить все ценники" title="Удалить все ценники">
+              <svg width="24" height="24" viewBox="-1.5 -1.5 27 27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/>
+              </svg>
+            </button>
+            <span id="tag-position" aria-live="polite">1 / 1</span>
+            <div class="toolbar-actions">
+              <button type="button" class="goo-button" id="delete-tag" aria-label="Удалить текущий ценник" title="Удалить ценник">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="3 3 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/>
+                  <path d="m6 6 12 12"/>
+                </svg>
+              </button>
+              <button type="button" class="goo-button" id="add-tag" aria-label="Добавить ценник" title="Добавить ценник">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="1.5 1.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/>
+                  <path d="M12 5v14"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
+          <div class="instructions">
+            <p class="hint" id="drag-hint">Тяните цену или вес. Вверх или вниз — до +2000, обратно — убавить. Вбок — последние две цифры.</p>
+            <p class="hint" id="swipe-hint">Свайп по краю карточки переключает ценник.</p>
+          </div>
+        </header>
+        <div class="tag-rail" id="tag-rail" tabindex="0" role="region" aria-label="Ценники" aria-describedby="swipe-hint"></div>
+        <button type="button" id="app-updates" class="goo-button updates-link" hidden>Обновления</button>
+        <footer class="banner-slot">
+          <img id="ave-banner" src="android-app/assets/ave-banner.png" alt="Ave Price Comparison" draggable="false">
+        </footer>
+      </main>
+      <div class="android-nav" aria-hidden="true">
+        <svg width="31%" height="4"><rect width="100%" height="4" rx="2" fill="#d4dbea"/></svg>
+      </div>
+    </div>
+  </div>
+  <template id="marker-template">
+    <button type="button" class="marker">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+    </button>
+  </template>
+  <template id="tag-template">
+    <article class="price-tag">
+      <div class="tag-heading">
+        <h2 class="tag-title"></h2>
+        <span class="tag-rank"></span>
+        <button type="button" class="goo-button reset-tag" aria-label="Очистить этот ценник" title="Очистить этот ценник"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 0 0-13.6-3.6L4 9m0 10v-5h5m-5 0a8 8 0 0 0 13.6 3.6L20 15"/></svg></button>
+      </div>
+      <div class="row">
+        <div class="price-heading">
+          <label data-label="price">Цена</label>
+          <div class="cents-controls" role="group" aria-label="Копейки">
+            <button type="button" class="goo-button cents-preset" data-cents="00" aria-pressed="true">00</button>
+            <button type="button" class="goo-button cents-preset" data-cents="90" aria-pressed="false">90</button>
+            <button type="button" class="goo-button cents-preset" data-cents="99" aria-pressed="false">99</button>
+            <div class="field editable-field cents-field">
+              <input data-input="cents" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" value="00" aria-label="Копейки, своё значение">
+            </div>
+          </div>
+        </div>
+        <div class="field editable-field">
+          <div class="price-number">
+            <output data-value="price" aria-live="off" aria-describedby="drag-hint"></output>
+            <span class="price-cents" aria-hidden="true">,00</span>
+          </div>
+        <span class="grip" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></span>
+        </div>
+      </div>
+      <div class="row">
+        <label data-label="weight">Вес, г</label>
+        <div class="field editable-field">
+          <output data-value="weight" aria-live="off" aria-describedby="drag-hint"></output>
+        <span class="grip" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label kg-label">Стоимость за кг</div>
+        <output class="field muted">0,00</output>
+      </div>
+    </article>
+  </template>
+  <script>
+    const phoneScreen = document.querySelector('#phone-screen');
+    const rail = document.querySelector('#tag-rail');
+    const template = document.querySelector('#tag-template');
+    const position = document.querySelector('#tag-position');
+    const markers = document.querySelector('#tag-markers');
+    const markerTemplate = document.querySelector('#marker-template');
+    const swipeHint = document.querySelector('#swipe-hint');
+    const app = window.__AVE_APP__;
+    const tags = [];
+    const centsPixelsPerStep = 12;
+    const hundredsPerHalfScreen = 20;
+    const unitsPerHalfScreen = 99;
+    let nextTagId = 1;
+    let activeTag;
+    let gesture;
+    let railSwipe;
+    let suppressRailClick = false;
+    let settleFrame;
+    let saveTimer;
+    const numberAnimations = new WeakMap();
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    if (app) {
+      document.documentElement.classList.add('android-app');
+      if (app.banner) document.querySelector('#ave-banner').src = app.banner;
+      const updates = document.querySelector('#app-updates');
+      updates.hidden = false;
+      updates.textContent = 'Обновления · ' + app.version;
+      updates.addEventListener('click', () => window.ReactNativeWebView.postMessage('updates'));
+    }
+
+    function addTag(initialPrice = '', initialCents = '00', initialWeight = '', activate = true) {
+      const element = template.content.firstElementChild.cloneNode(true);
+      const id = 'tag-' + nextTagId++;
+      const price = element.querySelector('[data-value="price"]');
+      const cents = element.querySelector('[data-input="cents"]');
+      const weight = element.querySelector('[data-value="weight"]');
+      const title = element.querySelector('.tag-title');
+      const kgLabel = element.querySelector('.kg-label');
+      const output = element.querySelector('.muted');
+      const marker = markerTemplate.content.firstElementChild.cloneNode(true);
+      const tag = {
+        element, price, cents, weight, title, output,
+        fraction: element.querySelector('.price-cents'),
+        presets: element.querySelectorAll('.cents-preset'),
+        rank: element.querySelector('.tag-rank'),
+        marker,
+        rate: null,
+      };
+      price.id = id + '-price';
+      cents.id = id + '-cents';
+      weight.id = id + '-weight';
+      title.id = id + '-title';
+      kgLabel.id = id + '-kg';
+      element.setAttribute('aria-labelledby', title.id);
+      element.querySelector('[data-label="price"]').htmlFor = price.id;
+      element.querySelector('[data-label="weight"]').htmlFor = weight.id;
+      output.setAttribute('for', [price.id, cents.id, weight.id].join(' '));
+      output.setAttribute('aria-labelledby', kgLabel.id);
+      price.value = initialPrice;
+      cents.value = initialCents;
+      weight.value = initialWeight;
+      marker.addEventListener('click', () => showTag(tag, 'smooth'));
+      element.querySelector('.reset-tag').addEventListener('click', () => {
+        price.value = '';
+        cents.value = '00';
+        weight.value = '';
+        updateTag(tag);
+      });
+
+      for (const input of [price, cents, weight]) bindField(tag, input);
+      cents.addEventListener('blur', () => {
+        cents.value = cents.value.padStart(2, '0');
+      });
+      for (const button of tag.presets) {
+        button.addEventListener('click', () => {
+          cents.value = button.dataset.cents;
+          updateTag(tag);
+        });
+      }
+
+      tags.push(tag);
+      rail.append(element);
+      markers.append(marker);
+      renumberTags();
+      updateTag(tag);
+      if (activate) showTag(tag);
+    }
+
+    function saveTags() {
+      if (!app) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        const entries = tags.map(({price, cents, weight}) => ({ price: price.value, cents: cents.value, weight: weight.value }));
+        window.ReactNativeWebView.postMessage(JSON.stringify({ tags: entries, active: tags.indexOf(activeTag) }));
+      }, 120);
+    }
+
+    function bindField(tag, input) {
+      const field = input.closest('.editable-field');
+      const isCents = input === tag.cents;
+      let suppressClick = false;
+      let replaceCentsOnType = false;
+      function collapseSelection() {
+        const { selectionStart, selectionEnd, selectionDirection } = input;
+        if (selectionStart === selectionEnd) return;
+        const caret = selectionDirection === 'backward' ? selectionStart : selectionEnd;
+        input.setSelectionRange(caret, caret);
+      }
+
+      field.addEventListener('contextmenu', event => event.preventDefault());
+      field.addEventListener('dragstart', event => event.preventDefault());
+      if (isCents) {
+        input.addEventListener('focus', () => { replaceCentsOnType = true; });
+        input.addEventListener('selectionchange', collapseSelection);
+        input.addEventListener('select', collapseSelection);
+        input.addEventListener('input', (event) => {
+          const { value, selectionStart } = input;
+          const replace = replaceCentsOnType && /^[0-9]+$/.test(event.data ?? '');
+          replaceCentsOnType = false;
+          const digits = (replace ? event.data : value.replace(/[^0-9]/g, '')).slice(0, 2);
+          if (value !== digits) {
+            const caret = replace ? digits.length : Math.min(digits.length, value.slice(0, selectionStart).replace(/[^0-9]/g, '').length);
+            input.value = digits;
+            input.setSelectionRange(caret, caret);
+          }
+          updateTag(tag);
+        });
+        input.addEventListener('keydown', (event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          adjustValue(tag, input, BigInt(input.value || '0'), event.key === 'ArrowUp' ? 1 : -1, 0);
+        });
+      }
+
+      field.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || event.button !== 0 || gesture) return;
+        if (!isCents && document.activeElement?.matches('[data-input="cents"]')) document.activeElement.blur();
+        suppressClick = false;
+        gesture = {
+          id: event.pointerId,
+          tag, field, input,
+          x: event.clientX,
+          y: event.clientY,
+          screen: isCents ? null : app
+            ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+            : phoneScreen.getBoundingClientRect(),
+          verticalDirection: 0,
+          start: BigInt(input.value || '0'),
+          dragging: false,
+          onDrag: () => {
+            suppressClick = true;
+            replaceCentsOnType = false;
+            if (isCents) collapseSelection();
+          },
+        };
+      });
+      field.addEventListener('lostpointercapture', (event) => {
+        if (event.target === field && gesture?.field === field) finishFieldGesture(event);
+      });
+      field.addEventListener('click', (event) => {
+        if (!suppressClick || event.detail === 0) return;
+        event.preventDefault();
+        suppressClick = false;
+      });
+    }
+
+    function updateTag(tag) {
+      const { price, cents, weight, output } = tag;
+      const centsText = cents.value.padStart(2, '0');
+      tag.fraction.textContent = ',' + centsText;
+      for (const button of tag.presets) {
+        button.setAttribute('aria-pressed', String(button.dataset.cents === centsText));
+      }
+
+      const grams = BigInt(weight.value || '0');
+      if (grams > 0n && price.value !== '') {
+        const amount = BigInt(price.value) * 100n + BigInt(cents.value || '0');
+        const costInCents = (amount * 1000n + grams / 2n) / grams;
+        const rubles = (costInCents / 100n).toLocaleString('ru-RU');
+        const kopecks = String(costInCents % 100n).padStart(2, '0');
+        output.value = rubles + ',' + kopecks;
+        tag.rate = { amount, grams };
+      } else {
+        output.value = '0,00';
+        tag.rate = null;
+      }
+      rankTags();
+      saveTags();
+    }
+
+    function compareRates(left, right) {
+      return left.amount * right.grams - right.amount * left.grams;
+    }
+
+    function rankTags() {
+      const valid = tags.filter(tag => tag.rate !== null);
+      let best = valid[0];
+      let worst = valid[0];
+      for (const tag of valid.slice(1)) {
+        if (compareRates(tag.rate, best.rate) < 0n) best = tag;
+        if (compareRates(tag.rate, worst.rate) > 0n) worst = tag;
+      }
+
+      const sameRate = best === worst;
+      for (const tag of tags) {
+        let rank = '';
+        let label = '';
+        if (tag.rate && valid.length > 1) {
+          if (sameRate) {
+            label = 'Одинаковая цена за кг';
+          } else if (compareRates(tag.rate, best.rate) === 0n) {
+            rank = 'best';
+            label = 'Самый выгодный';
+          } else if (compareRates(tag.rate, worst.rate) === 0n) {
+            rank = 'worst';
+            label = 'Самый невыгодный';
+          }
+        }
+        tag.element.dataset.rank = rank;
+        tag.marker.dataset.rank = rank;
+        tag.marker.setAttribute('aria-label', tag.title.textContent + (label ? ', ' + label.toLowerCase() : ''));
+        if (tag.rank.textContent !== label) tag.rank.textContent = label;
+      }
+    }
+
+    function adjustValue(tag, input, start, verticalSteps, horizontalSteps) {
+      const isCents = input === tag.cents;
+      const place = isCents ? 10n : 100n;
+      let higherDigits = start / place + BigInt(verticalSteps);
+      if (higherDigits < 0n) higherDigits = 0n;
+      if (isCents && higherDigits > 9n) higherDigits = 9n;
+      let units = start % place + BigInt(horizontalSteps);
+      if (!isCents && higherDigits === 0n && units < 0n) units = -units;
+      const lowerDigits = ((units % place) + place) % place;
+      const value = String(higherDigits * place + lowerDigits);
+      const next = isCents ? value.padStart(2, '0') : value;
+      if (input.value === next) return;
+      const direction = BigInt(next) < BigInt(input.value || '0') ? -1 : 1;
+      input.value = next;
+      if (app && !reducedMotion.matches && input !== document.activeElement && !numberAnimations.has(input)) {
+        const motion = input.animate([{ transform: 'translateY(' + 3 * direction + 'px)', opacity: 0.8 },
+          { transform: 'translateY(0)', opacity: 1 }], { duration: 105, easing: 'ease-out' });
+        numberAnimations.set(input, motion);
+        motion.finished.then(() => numberAnimations.delete(input), () => numberAnimations.delete(input));
+      }
+      updateTag(tag);
+    }
+
+    function screenSteps(delta, negativeRange, positiveRange, steps) {
+      const range = delta < 0 ? negativeRange : positiveRange;
+      const fraction = Math.min(1, Math.abs(delta) / Math.max(1, range));
+      return Math.sign(delta) * Math.floor(fraction * steps);
+    }
+
+    function moveFieldGesture(event) {
+      if (gesture?.id !== event.pointerId) return;
+      const { x, y, screen } = gesture;
+      const horizontal = event.clientX - x;
+      const vertical = y - event.clientY;
+      const sideways = Math.abs(horizontal) >= Math.max(10, Math.abs(vertical) * 0.25);
+      let horizontalSteps = 0;
+      if (!screen) horizontalSteps = Math.trunc(horizontal / centsPixelsPerStep);
+      else if (sideways) horizontalSteps = screenSteps(horizontal, x - screen.left, screen.right - x, unitsPerHalfScreen);
+      const verticalSteps = screen
+        ? screenSteps(vertical, screen.bottom - y, y - screen.top, hundredsPerHalfScreen)
+        : Math.trunc(vertical / centsPixelsPerStep);
+      if (screen && !gesture.verticalDirection && verticalSteps !== 0) {
+        gesture.verticalDirection = Math.sign(verticalSteps);
+      }
+
+      if (!gesture.dragging) {
+        if (horizontalSteps === 0 && verticalSteps === 0) return;
+        gesture.dragging = true;
+        gesture.onDrag();
+        gesture.field.setPointerCapture(event.pointerId);
+        gesture.field.classList.add('dragging');
+      }
+      event.preventDefault();
+      const units = screen && gesture.start === 0n ? Math.abs(horizontalSteps) : horizontalSteps;
+      adjustValue(gesture.tag, gesture.input, gesture.start,
+        verticalSteps * (gesture.verticalDirection || 1), units);
+    }
+
+    window.addEventListener('pointermove', moveFieldGesture, { passive: false });
+
+    function finishFieldGesture(event) {
+      if (gesture?.id !== event.pointerId) return;
+      if (event.type === 'pointerup' && gesture.dragging) moveFieldGesture(event);
+      gesture.field.classList.remove('dragging');
+      gesture = undefined;
+    }
+
+    window.addEventListener('pointerup', finishFieldGesture);
+    window.addEventListener('pointercancel', finishFieldGesture);
+
+    function renumberTags() {
+      tags.forEach((tag, index) => {
+        tag.title.textContent = 'Ценник ' + (index + 1);
+      });
+      swipeHint.hidden = tags.length < 2;
+    }
+
+    function setActiveTag(tag) {
+      if (activeTag && activeTag !== tag) {
+        activeTag.marker.removeAttribute('aria-current');
+        activeTag.element.classList.remove('is-current');
+      }
+      activeTag = tag;
+      tag.marker.setAttribute('aria-current', 'true');
+      tag.element.classList.add('is-current');
+      const text = (tags.indexOf(tag) + 1) + ' / ' + tags.length;
+      if (position.textContent !== text) position.textContent = text;
+      saveTags();
+    }
+
+    function centerOffset(tag, railBounds) {
+      const card = tag.element.getBoundingClientRect();
+      return (card.left + card.right - railBounds.left - railBounds.right) / 2;
+    }
+
+    function nearestTag() {
+      const railBounds = rail.getBoundingClientRect();
+      let nearest = tags[0];
+      let distance = Infinity;
+      for (const tag of tags) {
+        const offset = Math.abs(centerOffset(tag, railBounds));
+        if (offset >= distance) continue;
+        nearest = tag;
+        distance = offset;
+      }
+      return nearest;
+    }
+
+    function showTag(tag, behavior = 'instant') {
+      if (settleFrame) cancelAnimationFrame(settleFrame);
+      settleFrame = undefined;
+      setActiveTag(tag);
+      const start = rail.scrollLeft;
+      const distance = centerOffset(tag, rail.getBoundingClientRect());
+      if (behavior !== 'smooth' || Math.abs(distance) < 1 || reducedMotion.matches) {
+        rail.scrollLeft = start + distance;
+        rail.classList.remove('settling');
+        return;
+      }
+      rail.classList.add('settling');
+      const began = performance.now();
+      const duration = Math.min(420, Math.max(270, Math.abs(distance) * 0.9));
+      function settle(now) {
+        const time = Math.min(1, (now - began) / duration);
+        rail.scrollLeft = start + distance * (1 - (1 - time) ** 3);
+        if (time < 1) settleFrame = requestAnimationFrame(settle);
+        else {
+          settleFrame = undefined;
+          rail.classList.remove('settling');
+        }
+      }
+      settleFrame = requestAnimationFrame(settle);
+    }
+
+    function neighbor(tag, direction) {
+      const index = Math.max(0, Math.min(tags.length - 1, tags.indexOf(tag) + direction));
+      return tags[index];
+    }
+
+    document.querySelector('#add-tag').addEventListener('click', () => addTag());
+    document.querySelector('#delete-tag').addEventListener('click', () => {
+      const index = tags.indexOf(activeTag);
+      if (gesture?.tag === activeTag) finishFieldGesture({ pointerId: gesture.id });
+      tags.splice(index, 1);
+      activeTag.element.remove();
+      activeTag.marker.remove();
+      if (tags.length === 0) {
+        addTag();
+        return;
+      }
+      renumberTags();
+      rankTags();
+      showTag(tags[Math.min(index, tags.length - 1)]);
+    });
+    document.querySelector('#reset-tags').addEventListener('click', () => {
+      if (!confirm('Удалить все ценники и начать новое сравнение?')) return;
+      if (gesture) finishFieldGesture({ pointerId: gesture.id });
+      tags.length = 0;
+      rail.replaceChildren();
+      markers.replaceChildren();
+      addTag();
+    });
+
+    rail.addEventListener('scroll', () => {
+      if (tags.length && !settleFrame && !railSwipe) setActiveTag(nearestTag());
+    }, { passive: true });
+    rail.addEventListener('keydown', (event) => {
+      if (event.target !== rail || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+      event.preventDefault();
+      showTag(neighbor(activeTag, event.key === 'ArrowRight' ? 1 : -1), 'smooth');
+    });
+    rail.addEventListener('click', (event) => {
+      if (suppressRailClick) return;
+      const card = event.target.closest('.price-tag');
+      const tag = tags.find(candidate => candidate.element === card);
+      if (tag && tag !== activeTag) showTag(tag, 'smooth');
+    });
+
+    rail.addEventListener('pointerdown', (event) => {
+      suppressRailClick = false;
+      if (tags.length < 2 || !event.isPrimary || event.button !== 0 ||
+          event.target.closest('.editable-field, button')) return;
+      if (settleFrame) cancelAnimationFrame(settleFrame);
+      settleFrame = undefined;
+      railSwipe = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, left: rail.scrollLeft,
+        tag: nearestTag(), dragging: false,
+      };
+    });
+    window.addEventListener('pointermove', (event) => {
+      if (railSwipe?.id !== event.pointerId) return;
+      const delta = event.clientX - railSwipe.x;
+      if (!railSwipe.dragging) {
+        const vertical = Math.abs(event.clientY - railSwipe.y);
+        if (vertical > 12 && vertical > Math.abs(delta)) {
+          railSwipe = undefined;
+          rail.classList.remove('settling');
+          return;
+        }
+        if (Math.abs(delta) < 12) return;
+        railSwipe.dragging = true;
+        suppressRailClick = true;
+        rail.classList.add('swiping');
+        rail.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+      const bounds = rail.getBoundingClientRect();
+      const previous = rail.scrollLeft + centerOffset(neighbor(railSwipe.tag, -1), bounds);
+      const next = rail.scrollLeft + centerOffset(neighbor(railSwipe.tag, 1), bounds);
+      rail.scrollLeft = Math.max(previous, Math.min(next, railSwipe.left - delta));
+    }, { passive: false });
+
+    function finishRailSwipe(event) {
+      if (railSwipe?.id !== event.pointerId) return;
+      const { tag, x, dragging } = railSwipe;
+      railSwipe = undefined;
+      if (!dragging) {
+        if (rail.classList.contains('settling')) showTag(tag, 'smooth');
+        return;
+      }
+      const delta = event.clientX - x;
+      const target = event.type === 'pointerup' && Math.abs(delta) >= 18 ? neighbor(tag, delta < 0 ? 1 : -1) : tag;
+      rail.classList.add('settling');
+      rail.classList.remove('swiping');
+      showTag(target, 'smooth');
+    }
+
+    window.addEventListener('pointerup', finishRailSwipe);
+    window.addEventListener('pointercancel', finishRailSwipe);
+    rail.addEventListener('lostpointercapture', (event) => {
+      if (event.target === rail) finishRailSwipe(event);
+    });
+    const initial = app?.saved;
+    if (initial?.tags?.length) {
+      for (const tag of initial.tags) addTag(tag.price, tag.cents, tag.weight, false);
+      showTag(tags[Math.min(tags.length - 1, Math.max(0, initial.active))]);
+    } else {
+      addTag();
+    }
+  </script>
+<!-- Lucide Plus and X license notices
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+</body>
+</html>

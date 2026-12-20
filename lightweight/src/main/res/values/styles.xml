@@ -1,0 +1,9 @@
+<resources>
+    <style name="AveTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#222e57</item>
+        <item name="android:statusBarColor">#222e57</item>
+        <item name="android:navigationBarColor">#0c0f17</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#c6d6ff</item>
+    </style>
+</resources>
