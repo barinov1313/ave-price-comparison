@@ -439,6 +439,7 @@
     .amount-field.editable-field .number-display {
       --number-padding: var(--field-action-size);
       opacity: .94;
+      pointer-events: none;
     }
     .number-units, .weight-number output {
       overflow: hidden;
@@ -466,6 +467,7 @@
       color: var(--muted);
     }
     .field-reset {
+      z-index: 1;
       inset-inline-start: 0;
       padding: 0;
       border: 0;
