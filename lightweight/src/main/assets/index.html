@@ -233,12 +233,59 @@
     .comparison-table th:last-child, .comparison-table td:last-child { padding-inline-end: 10px; }
     .comparison-table thead th { color: var(--muted); font-size: .9em; font-weight: 600; }
     .comparison-table thead th:last-child { width: 28%; }
+    .comparison-sort {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 3px;
+      min-height: 32px;
+      max-width: 100%;
+      padding: 0;
+      border: 0;
+      color: inherit;
+      background: none;
+      text-align: right;
+      cursor: pointer;
+    }
+    .comparison-sort svg { flex: none; }
+    .comparison-table th[aria-sort] .comparison-sort { color: var(--accent); }
+    .comparison-table th[aria-sort="ascending"] .sort-down,
+    .comparison-table th[aria-sort="descending"] .sort-up { opacity: .25; }
     .comparison-table tbody tr { height: var(--comparison-row-height, auto); border-top: 1px solid var(--line); }
     .comparison-table tbody th { border-inline-start: 3px solid var(--row-accent, transparent); }
     .comparison-table tbody tr[data-rank="best"] { --row-accent: var(--best); }
     .comparison-table tbody tr[data-rank="worst"] { --row-accent: var(--worst); }
     .comparison-table tbody td:last-child { font-weight: 700; }
     .comparison-table [data-unavailable] { color: var(--muted); }
+    .comparison-table tfoot td:last-child { padding: 0; border-top: 1px solid var(--line); }
+    .comparison-add {
+      display: grid;
+      width: 100%;
+      min-height: 48px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      color: var(--accent);
+      background: var(--field);
+      cursor: pointer;
+    }
+    .comparison-add:active { background: var(--pressed); }
+    .comparison-input {
+      width: 100%;
+      min-width: 0;
+      min-height: 36px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--ink);
+      background: var(--field);
+      text-align: right;
+      font: inherit;
+    }
+    .comparison-add:focus-visible, .comparison-input:focus-visible, .comparison-sort:focus-visible {
+      outline: 2px solid var(--focus-line);
+      outline-offset: -2px;
+    }
     .comparison-name { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
     .comparison-rank {
       color: var(--row-accent);
@@ -694,9 +741,44 @@
         <div class="comparison-panel">
           <table class="comparison-table" aria-labelledby="comparison-title">
             <thead>
-              <tr><th scope="col">Ценник</th><th scope="col">Цена</th><th scope="col">Вес, г</th><th scope="col">Цена за кг</th></tr>
+              <tr>
+                <th scope="col">Ценник</th>
+                <th scope="col">
+                  <button type="button" class="comparison-sort" data-sort="price">
+                    <span>Цена</span>
+                    <svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" aria-hidden="true">
+                      <path class="sort-up" d="m3 5 3-3 3 3"/><path class="sort-down" d="m3 9 3 3 3-3"/>
+                    </svg>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" class="comparison-sort" data-sort="weight">
+                    <span>Вес, г</span>
+                    <svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" aria-hidden="true">
+                      <path class="sort-up" d="m3 5 3-3 3 3"/><path class="sort-down" d="m3 9 3 3 3-3"/>
+                    </svg>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" class="comparison-sort" data-sort="rate">
+                    <span>Цена за кг</span>
+                    <svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" aria-hidden="true">
+                      <path class="sort-up" d="m3 5 3-3 3 3"/><path class="sort-down" d="m3 9 3 3 3-3"/>
+                    </svg>
+                  </button>
+                </th>
+              </tr>
             </thead>
             <tbody id="comparison-rows"></tbody>
+            <tfoot>
+              <tr><td colspan="4">
+                <button type="button" class="comparison-add" id="add-comparison-tag" aria-label="Добавить ценник в таблицу">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 12h14M12 5v14"/>
+                  </svg>
+                </button>
+              </td></tr>
+            </tfoot>
           </table>
         </div>
       </section>
@@ -870,6 +952,9 @@
     const bannerSlot = calculatorScreen.querySelector('.banner-slot');
     const comparisonScreen = document.querySelector('#comparison-screen');
     const comparisonRows = document.querySelector('#comparison-rows');
+    const comparisonRowTags = new WeakMap();
+    const comparisonSortButtons = [...comparisonScreen.querySelectorAll('[data-sort]')];
+    let comparisonSort;
     const openComparison = document.querySelector('#open-comparison');
     const closeComparison = document.querySelector('#close-comparison');
     const settingsScreen = document.querySelector('#settings-screen');
@@ -1036,6 +1121,22 @@
       return true;
     }
     closeComparison.addEventListener('click', dismissComparison);
+    document.querySelector('#add-comparison-tag').addEventListener('click', () => {
+      const tag = addTag();
+      const row = appendComparisonRow(tag, true);
+      refreshComparisonResults();
+      row.querySelector('input').focus();
+    });
+    for (const button of comparisonSortButtons) {
+      button.addEventListener('click', () => {
+        const key = button.dataset.sort;
+        const descending = comparisonSort?.key === key && !comparisonSort.descending;
+        comparisonSort = { key, descending };
+        for (const headerButton of comparisonSortButtons) headerButton.parentElement.removeAttribute('aria-sort');
+        button.parentElement.setAttribute('aria-sort', descending ? 'descending' : 'ascending');
+        sortComparisonRows();
+      });
+    }
     window.addEventListener('resize', fitComparisonRows);
     document.fonts.ready.then(fitComparisonRows);
     window.closeAveOverlay = () => dismissComparison() || dismissSettings();
@@ -1122,6 +1223,7 @@
       renumberTags();
       updateTag(tag);
       if (activate) showTag(tag);
+      return tag;
     }
 
     function addFractionControls(element, name, value, presetValues, label) {
@@ -1232,8 +1334,8 @@
         }
       }
 
-      const centigrams = BigInt(weight.value || '0') * 100n + BigInt(weightCents.value || '0');
-      const amount = BigInt(price.value || '0') * 100n + BigInt(cents.value || '0');
+      const centigrams = hundredths(weight, weightCents);
+      const amount = hundredths(price, cents);
       if (centigrams > 0n && (price.value !== '' || amount > 0n)) {
         const costInCents = (amount * 100000n + centigrams / 2n) / centigrams;
         const rubles = (costInCents / 100n).toLocaleString('ru-RU');
@@ -1254,37 +1356,99 @@
       return left.amount * right.centigrams - right.amount * left.centigrams;
     }
 
+    function hundredths(units, fraction) {
+      return BigInt(units.value || '0') * 100n + BigInt(fraction.value || '0');
+    }
+
+    function comparisonSortValue(tag, key) {
+      if (key === 'rate') return tag.rate;
+      const units = tag[key];
+      const fraction = key === 'price' ? tag.cents : tag.weightCents;
+      const value = hundredths(units, fraction);
+      return units.value !== '' || value > 0n ? value : null;
+    }
+
+    function sortComparisonRows() {
+      if (!comparisonSort) return;
+      const { key, descending } = comparisonSort;
+      const ordered = Array.from(comparisonRows.rows, row => ({
+        row, value: comparisonSortValue(comparisonRowTags.get(row), key),
+      }));
+      ordered.sort((left, right) => {
+        if (left.value === null) return right.value === null ? 0 : 1;
+        if (right.value === null) return -1;
+        const difference = key === 'rate' ? compareRates(left.value, right.value) : left.value - right.value;
+        const order = difference < 0n ? -1 : difference > 0n ? 1 : 0;
+        return descending ? -order : order;
+      });
+      comparisonRows.append(...ordered.map(entry => entry.row));
+    }
+
     function renderComparison() {
       comparisonRows.replaceChildren();
-      tags.forEach((tag, index) => {
-        const row = comparisonRows.insertRow();
-        const rank = tag.element.dataset.rank;
-        if (rank) row.dataset.rank = rank;
-        const name = document.createElement('th');
-        name.scope = 'row';
-        row.append(name);
-        const nameContent = document.createElement('span');
-        nameContent.className = 'comparison-name';
-        nameContent.textContent = String(index + 1);
-        name.append(nameContent);
-        if (rank) {
-          const label = document.createElement('span');
-          label.className = 'comparison-rank';
-          label.textContent = rank === 'best' ? 'Лучший' : 'Худший';
-          nameContent.append(label);
-        }
-        for (const [units, fraction] of [[tag.price, tag.cents], [tag.weight, tag.weightCents]]) {
+      for (const tag of tags) appendComparisonRow(tag);
+      refreshComparisonResults();
+      sortComparisonRows();
+    }
+
+    function appendComparisonRow(tag, editable = false) {
+      const row = comparisonRows.insertRow();
+      comparisonRowTags.set(row, tag);
+      const name = document.createElement('th');
+      name.scope = 'row';
+      row.append(name);
+      const number = tags.indexOf(tag) + 1;
+      const nameContent = document.createElement('span');
+      nameContent.className = 'comparison-name';
+      nameContent.textContent = String(number);
+      const label = document.createElement('span');
+      label.className = 'comparison-rank';
+      nameContent.append(label);
+      name.append(nameContent);
+      for (const [caption, units, fraction] of [
+        ['Цена', tag.price, tag.cents], ['Вес, г', tag.weight, tag.weightCents],
+      ]) {
+        const cell = row.insertCell();
+        if (editable) {
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.inputMode = 'decimal';
+          input.className = 'comparison-input';
+          input.placeholder = '0,00';
+          input.setAttribute('aria-label', caption + ', ценник ' + number);
+          input.addEventListener('input', () => {
+            const value = input.value.replace(/\s/g, '').match(/^\d*(?:[.,]\d{0,2})?/)[0];
+            if (value !== input.value) input.value = value;
+            const [whole, decimals = ''] = value.split(/[.,]/);
+            units.value = whole;
+            fraction.value = decimals.padEnd(2, '0');
+            fraction.dataset.custom = String(fraction.value !== '00');
+            updateTag(tag);
+            refreshComparisonResults();
+          });
+          cell.append(input);
+        } else {
           const integer = BigInt(units.value || '0');
-          const decimals = (fraction.value || '0').padStart(2, '0');
-          row.insertCell().textContent = integer.toLocaleString('ru-RU') + ',' + decimals;
+          cell.textContent = integer.toLocaleString('ru-RU') + ',' + fraction.value.padStart(2, '0');
         }
-        const result = row.insertCell();
-        if (tag.rate) result.textContent = tag.resultUnits.textContent + ',' + tag.resultFraction.textContent;
-        else {
-          result.textContent = '—';
-          result.dataset.unavailable = '';
-        }
-      });
+      }
+      row.insertCell();
+      return row;
+    }
+
+    function refreshComparisonResults() {
+      for (const row of comparisonRows.rows) {
+        const tag = comparisonRowTags.get(row);
+        const rank = tag.element.dataset.rank;
+        row.dataset.rank = rank;
+        const label = row.querySelector('.comparison-rank');
+        label.hidden = !rank;
+        label.textContent = rank === 'best' ? 'Лучший' : rank === 'worst' ? 'Худший' : '';
+        const result = row.cells[3];
+        result.toggleAttribute('data-unavailable', !tag.rate);
+        result.textContent = tag.rate ? tag.resultUnits.textContent + ',' + tag.resultFraction.textContent : '—';
+      }
+      fitComparisonRows();
     }
 
     function fitComparisonRows() {
