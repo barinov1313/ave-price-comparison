@@ -253,6 +253,7 @@
     .comparison-table th[aria-sort="descending"] .sort-up { opacity: .25; }
     .comparison-table tbody tr { height: var(--comparison-row-height, auto); border-top: 1px solid var(--line); }
     .comparison-table tbody th { border-inline-start: 3px solid var(--row-accent, transparent); }
+    .comparison-table tbody td { position: relative; }
     .comparison-table tbody tr[data-rank="best"] { --row-accent: var(--best); }
     .comparison-table tbody tr[data-rank="worst"] { --row-accent: var(--worst); }
     .comparison-table tbody td:last-child { font-weight: 700; }
@@ -271,17 +272,21 @@
     }
     .comparison-add:active { background: var(--pressed); }
     .comparison-input {
-      width: 100%;
-      min-width: 0;
-      min-height: 36px;
-      padding: 4px;
-      border: 1px solid var(--line);
+      position: absolute;
+      inset: 3px;
+      width: calc(100% - 6px);
+      height: calc(100% - 6px);
+      padding: 0 3px;
+      border: 0;
       border-radius: 6px;
       color: var(--ink);
       background: var(--field);
       text-align: right;
       font: inherit;
+      opacity: 0;
     }
+    .comparison-input:focus { opacity: 1; }
+    .comparison-input:focus + .comparison-value { visibility: hidden; }
     .comparison-add:focus-visible, .comparison-input:focus-visible, .comparison-sort:focus-visible {
       outline: 2px solid var(--focus-line);
       outline-offset: -2px;
@@ -1123,7 +1128,7 @@
     closeComparison.addEventListener('click', dismissComparison);
     document.querySelector('#add-comparison-tag').addEventListener('click', () => {
       const tag = addTag();
-      const row = appendComparisonRow(tag, true);
+      const row = appendComparisonRow(tag);
       refreshComparisonResults();
       row.querySelector('input').focus();
     });
@@ -1391,7 +1396,7 @@
       sortComparisonRows();
     }
 
-    function appendComparisonRow(tag, editable = false) {
+    function appendComparisonRow(tag) {
       const row = comparisonRows.insertRow();
       comparisonRowTags.set(row, tag);
       const name = document.createElement('th');
@@ -1405,35 +1410,44 @@
       label.className = 'comparison-rank';
       nameContent.append(label);
       name.append(nameContent);
-      for (const [caption, units, fraction] of [
-        ['Цена', tag.price, tag.cents], ['Вес, г', tag.weight, tag.weightCents],
+      for (const [key, caption] of [
+        ['price', 'Цена'], ['weight', 'Вес, г'],
       ]) {
         const cell = row.insertCell();
-        if (editable) {
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.inputMode = 'decimal';
-          input.className = 'comparison-input';
-          input.placeholder = '0,00';
-          input.setAttribute('aria-label', caption + ', ценник ' + number);
-          input.addEventListener('input', () => {
-            const value = input.value.replace(/\s/g, '').match(/^\d*(?:[.,]\d{0,2})?/)[0];
-            if (value !== input.value) input.value = value;
-            const [whole, decimals = ''] = value.split(/[.,]/);
-            units.value = whole;
-            fraction.value = decimals.padEnd(2, '0');
-            fraction.dataset.custom = String(fraction.value !== '00');
-            updateTag(tag);
-            refreshComparisonResults();
-          });
-          cell.append(input);
-        } else {
-          const integer = BigInt(units.value || '0');
-          cell.textContent = integer.toLocaleString('ru-RU') + ',' + fraction.value.padStart(2, '0');
-        }
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.className = 'comparison-input';
+        input.placeholder = '0,00';
+        input.setAttribute('aria-label', caption + ', ценник ' + number);
+        input.addEventListener('input', () => editComparisonValue(tag, key, input));
+        input.addEventListener('blur', refreshComparisonResults);
+        const value = document.createElement('span');
+        value.className = 'comparison-value';
+        value.setAttribute('aria-hidden', 'true');
+        cell.append(input, value);
       }
       row.insertCell();
       return row;
+    }
+
+    function editComparisonValue(tag, key, input) {
+      const value = input.value.replace(/\s/g, '').match(/^\d*(?:[.,]\d{0,2})?/)[0];
+      if (value !== input.value) input.value = value;
+      const [whole, decimals = ''] = value.split(/[.,]/);
+      const units = key === 'weight' ? tag.weight : tag.price;
+      const fraction = key === 'weight' ? tag.weightCents : tag.cents;
+      units.value = whole;
+      fraction.value = decimals.padEnd(2, '0');
+      fraction.dataset.custom = String(fraction.value !== '00');
+      updateTag(tag);
+      refreshComparisonResults();
+    }
+
+    function syncComparisonCell(cell, display, value) {
+      const [input, text] = cell.children;
+      if (input !== document.activeElement && input.value !== value) input.value = value;
+      if (text.textContent !== display) text.textContent = display;
     }
 
     function refreshComparisonResults() {
@@ -1444,6 +1458,14 @@
         const label = row.querySelector('.comparison-rank');
         label.hidden = !rank;
         label.textContent = rank === 'best' ? 'Лучший' : rank === 'worst' ? 'Худший' : '';
+        for (const [cell, units, fraction] of [
+          [row.cells[1], tag.price, tag.cents], [row.cells[2], tag.weight, tag.weightCents],
+        ]) {
+          const whole = BigInt(units.value || '0');
+          const decimals = fraction.value.padStart(2, '0');
+          const value = units.value === '' && decimals === '00' ? '' : whole + ',' + decimals;
+          syncComparisonCell(cell, whole.toLocaleString('ru-RU') + ',' + decimals, value);
+        }
         const result = row.cells[3];
         result.toggleAttribute('data-unavailable', !tag.rate);
         result.textContent = tag.rate ? tag.resultUnits.textContent + ',' + tag.resultFraction.textContent : '—';
