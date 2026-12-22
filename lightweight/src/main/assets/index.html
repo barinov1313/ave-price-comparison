@@ -136,7 +136,7 @@
       transition-duration: 65ms;
     }
     .goo-button:active::before { opacity: 1; transform: scale(1.13); transition-duration: 80ms; }
-    .goo-button:focus-visible, .marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .goo-button:focus-visible, .marker:focus-visible, .compare-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     @media (hover: hover) and (pointer: fine) {
       .goo-button:hover:not(:active) { background: var(--button-pressed); }
       .goo-button:not(.toolbar button):hover:not(:active) { transform: scale(1.06); }
@@ -163,6 +163,30 @@
       color: #132044;
     }
     #tag-position { color: var(--header-label); font-size: calc(13px * var(--font-scale)); font-weight: 650; font-variant-numeric: tabular-nums; }
+    .comparison-nav {
+      display: grid;
+      justify-items: center;
+    }
+    .compare-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 4px 6px;
+      color: var(--ink);
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      font-size: calc(13px * var(--font-scale));
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 90ms ease-out;
+    }
+    .compare-button:active { opacity: .8; }
+    .compare-button svg { flex: none; color: var(--accent); }
     .settings-screen {
       position: absolute;
       z-index: 3;
@@ -188,6 +212,40 @@
       border: 0;
       color: var(--ink);
       cursor: pointer;
+    }
+    .comparison-screen { background: linear-gradient(160deg, var(--header-top), var(--paper) 48%); }
+    .comparison-panel {
+      overflow: hidden;
+      border: var(--frame-border-width) solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .comparison-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: calc(13px * var(--font-scale));
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .comparison-table th, .comparison-table td { padding: 12px 6px; text-align: right; vertical-align: middle; }
+    .comparison-table th:first-child { width: 25%; padding-inline-start: 10px; text-align: left; }
+    .comparison-table th:last-child, .comparison-table td:last-child { padding-inline-end: 10px; }
+    .comparison-table thead th { color: var(--muted); font-size: .9em; font-weight: 600; }
+    .comparison-table thead th:last-child { width: 28%; }
+    .comparison-table tbody tr { height: var(--comparison-row-height, auto); border-top: 1px solid var(--line); }
+    .comparison-table tbody th { border-inline-start: 3px solid var(--row-accent, transparent); }
+    .comparison-table tbody tr[data-rank="best"] { --row-accent: var(--best); }
+    .comparison-table tbody tr[data-rank="worst"] { --row-accent: var(--worst); }
+    .comparison-table tbody td:last-child { font-weight: 700; }
+    .comparison-table [data-unavailable] { color: var(--muted); }
+    .comparison-name { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+    .comparison-rank {
+      color: var(--row-accent);
+      font-size: min(.8em, 11px);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .settings-list {
       display: grid;
@@ -516,6 +574,7 @@
     :root[data-outline="gradient"] .banner-slot { --detail-fill: #000; }
     @media (prefers-reduced-motion: reduce) {
       .goo-button, .goo-button::before, .marker svg { transition: none; transform: none !important; }
+      .compare-button { transition: none; }
     }
     .android-app body { display: block; min-height: 100%; padding: 0; background: var(--paper); }
     .android-app .phone { width: 100%; border: 0; border-radius: 0; padding: 0; background: var(--paper); box-shadow: none; }
@@ -593,6 +652,15 @@
             </div>
           </div>
           <div class="markers" id="tag-markers" aria-label="Переход между ценниками"></div>
+          <div class="comparison-nav">
+            <button type="button" class="compare-button" id="open-comparison" aria-haspopup="dialog">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M3 10h18M10 10v10M3 15h18"/>
+              </svg>
+              <span>Сравнить</span>
+            </button>
+          </div>
           <div class="instructions">
             <p class="hint" id="drag-hint">Тяните цену или вес. Вбок — шаг 100, вверх или вниз — шаг 1. Для уменьшения тапните и сразу потяните.</p>
             <p class="hint" id="fraction-hint">Тяните круглую кнопку «00» для копеек или сотых грамма.</p>
@@ -604,6 +672,24 @@
           <img id="ave-banner" src="android-app/assets/ave-banner.png" alt="Ave Price Comparison" draggable="false">
         </footer>
       </main>
+      <section id="comparison-screen" class="settings-screen comparison-screen" role="dialog" aria-modal="true" aria-labelledby="comparison-title" hidden>
+        <header class="settings-heading">
+          <button type="button" id="close-comparison" class="goo-button settings-back" aria-label="Назад">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 19-7-7 7-7M19 12H5"/>
+            </svg>
+          </button>
+          <h1 id="comparison-title">Сравнение ценников</h1>
+        </header>
+        <div class="comparison-panel">
+          <table class="comparison-table" aria-labelledby="comparison-title">
+            <thead>
+              <tr><th scope="col">Ценник</th><th scope="col">Цена</th><th scope="col">Вес, г</th><th scope="col">Цена за кг</th></tr>
+            </thead>
+            <tbody id="comparison-rows"></tbody>
+          </table>
+        </div>
+      </section>
       <section id="settings-screen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <header class="settings-heading">
           <button type="button" id="close-settings" class="goo-button settings-back" aria-label="Назад">
@@ -770,6 +856,10 @@
     }
 
     const calculatorScreen = document.querySelector('#calculator-screen');
+    const comparisonScreen = document.querySelector('#comparison-screen');
+    const comparisonRows = document.querySelector('#comparison-rows');
+    const openComparison = document.querySelector('#open-comparison');
+    const closeComparison = document.querySelector('#close-comparison');
     const settingsScreen = document.querySelector('#settings-screen');
     const openSettings = document.querySelector('#open-settings');
     const closeSettings = document.querySelector('#close-settings');
@@ -909,16 +999,35 @@
       settingsScreen.hidden = false;
       closeSettings.focus();
     });
-    window.closeAveSettings = () => {
+    function dismissSettings() {
       if (settingsScreen.hidden) return false;
       settingsScreen.hidden = true;
       calculatorScreen.inert = false;
       openSettings.focus();
       return true;
-    };
-    closeSettings.addEventListener('click', window.closeAveSettings);
+    }
+    closeSettings.addEventListener('click', dismissSettings);
+    openComparison.addEventListener('click', () => {
+      renderComparison();
+      calculatorScreen.inert = true;
+      comparisonScreen.hidden = false;
+      fitComparisonRows();
+      comparisonScreen.scrollTop = 0;
+      closeComparison.focus();
+    });
+    function dismissComparison() {
+      if (comparisonScreen.hidden) return false;
+      comparisonScreen.hidden = true;
+      calculatorScreen.inert = false;
+      openComparison.focus();
+      return true;
+    }
+    closeComparison.addEventListener('click', dismissComparison);
+    window.addEventListener('resize', fitComparisonRows);
+    document.fonts.ready.then(fitComparisonRows);
+    window.closeAveOverlay = () => dismissComparison() || dismissSettings();
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && window.closeAveSettings()) event.preventDefault();
+      if (event.key === 'Escape' && window.closeAveOverlay()) event.preventDefault();
     });
     if (app?.version) {
       const installedVersion = document.querySelector('#installed-version');
@@ -1130,6 +1239,49 @@
 
     function compareRates(left, right) {
       return left.amount * right.centigrams - right.amount * left.centigrams;
+    }
+
+    function renderComparison() {
+      comparisonRows.replaceChildren();
+      tags.forEach((tag, index) => {
+        const row = comparisonRows.insertRow();
+        const rank = tag.element.dataset.rank;
+        if (rank) row.dataset.rank = rank;
+        const name = document.createElement('th');
+        name.scope = 'row';
+        row.append(name);
+        const nameContent = document.createElement('span');
+        nameContent.className = 'comparison-name';
+        nameContent.textContent = String(index + 1);
+        name.append(nameContent);
+        if (rank) {
+          const label = document.createElement('span');
+          label.className = 'comparison-rank';
+          label.textContent = rank === 'best' ? 'Лучший' : 'Худший';
+          nameContent.append(label);
+        }
+        for (const [units, fraction] of [[tag.price, tag.cents], [tag.weight, tag.weightCents]]) {
+          const integer = BigInt(units.value || '0');
+          const decimals = (fraction.value || '0').padStart(2, '0');
+          row.insertCell().textContent = integer.toLocaleString('ru-RU') + ',' + decimals;
+        }
+        const result = row.insertCell();
+        if (tag.rate) result.textContent = tag.resultUnits.textContent + ',' + tag.resultFraction.textContent;
+        else {
+          result.textContent = '—';
+          result.dataset.unavailable = '';
+        }
+      });
+    }
+
+    function fitComparisonRows() {
+      if (comparisonScreen.hidden) return;
+      comparisonRows.style.removeProperty('--comparison-row-height');
+      let tallest = 0;
+      for (const row of comparisonRows.rows) {
+        tallest = Math.max(tallest, row.getBoundingClientRect().height);
+      }
+      comparisonRows.style.setProperty('--comparison-row-height', Math.ceil(tallest) + 'px');
     }
 
     function rankTags() {

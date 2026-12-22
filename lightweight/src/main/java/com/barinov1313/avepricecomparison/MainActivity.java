@@ -301,7 +301,7 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        web.evaluateJavascript("typeof window.closeAveSettings === 'function' && window.closeAveSettings()", closed -> {
+        web.evaluateJavascript("typeof window.closeAveOverlay === 'function' && window.closeAveOverlay()", closed -> {
             if (!"true".equals(closed) && !isFinishing()) super.onBackPressed();
         });
     }
